@@ -156,7 +156,7 @@ header {
 
 /* ---- THE KEY: each cell is a vertical timeline ---- */
 .cal-cell {
-  border: 0.5px solid var(--border);
+  border: 1px solid rgba(20,20,35,0.4);
   height: var(--cell-h);
   position: relative;
   cursor: pointer;
@@ -366,9 +366,9 @@ function timeToFrac(h, m = 0) {
 function parseTimeSlots(times) {
   const slots = [];
   for (const t of (times || [])) {
-    const afterMatch = t.match(/(?:after|אחרי|מ[–-]?)\s*(\d{1,2})(?::(\d{2}))?/i);
+    const afterMatch = t.match(/(?:after|אחרי|מ(?:ה?שעה)?[–-]?)\s*(\d{1,2})(?::(\d{2}))?/i);
     const rangeMatch = t.match(/(\d{1,2})(?::(\d{2}))?\s*[-–]\s*(\d{1,2})(?::(\d{2}))?/);
-    const beforeMatch = t.match(/(?:before|לפני|עד)\s*(\d{1,2})(?::(\d{2}))?/i);
+    const beforeMatch = t.match(/(?:before|לפני|עד)(?:\s*ה?שעה)?\s*(\d{1,2})(?::(\d{2}))?/i);
     const fromMatch = t.match(/(?:from|from|מ)\s*(\d{1,2})(?::(\d{2}))?/i);
 
     if (rangeMatch) {
