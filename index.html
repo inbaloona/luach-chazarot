@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="תכנון פגישות משותף. לוח שנה חודשי עם מספר משתתפים. כל משתתף כותב זמינות בשפה חופשית, בינה מלאכותית מתרגמת לצבעים. ימים אפורים כשמישהו לא יכול. ציר זמן אנכי בכל תא. ללא כניסה לחשבון.">
+<title>תיאום פגישה</title>
+<style>
+:root {
+  --pink: #E8617A;
+  --orange: #F4913A;
+  --yellow: #F5C842;
+  --blue-dark: #2C3E6B;
+  --surface: #F4F6FB;
+  --white: #ffffff;
+  --border: rgba(0,0,0,0.09);
+  --radius: 10px;
+  --text: #1a1a2e;
+  --muted: #6b7280;
+  --cell-h: 110px;
+  --time-start: 9;
+  --time-end: 22;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #1a1d2e;
+    --white: #252840;
+    --border: rgba(255,255,255,0.08);
+    --text: #e8eaf6;
+    --muted: #9ca3af;
+    --blue-dark: #5b7bd5;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--surface);
+  color: var(--text);
+  min-height: 100vh;
+  direction: rtl;
+}
+header {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  padding: 0.55rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.logo { display: flex; align-items: center; min-width: 0; }
+.logo-img { height: auto; width: auto; max-height: 38px; max-width: 100%; display: block; }
+.layout {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 0.85rem;
+  padding: 0.85rem 1rem;
+  max-width: 1300px;
+  margin: 0 auto;
+}
+.sidebar { display: flex; flex-direction: column; gap: 0.6rem; }
+#participants-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.sidebar-header {
+  font-size: 0.75rem; font-weight: 600; color: var(--muted);
+  letter-spacing: 0.04em; padding: 0 0.2rem;
+}
+.participant-card {
+  background: var(--white);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  padding: 0.7rem 0.8rem;
+}
+.participant-top { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.4rem; }
+.participant-badge {
+  display: inline-block; padding: 0.15rem 0.55rem;
+  border-radius: 20px; font-size: 0.72rem; font-weight: 700; color: white;
+  flex-shrink: 0;
+}
+.participant-name-input {
+  border: none; background: transparent;
+  font-size: 0.9rem; font-weight: 600; color: var(--text);
+  width: 100%; outline: none; font-family: inherit;
+}
+.participant-name-input::placeholder { color: var(--muted); font-weight: 400; }
+.participant-avail { font-size: 0.75rem; color: var(--muted); line-height: 1.4; min-height: 1.2rem; }
+.avail-input {
+  width: 100%; border: 1px solid var(--border); border-radius: 5px;
+  padding: 0.35rem 0.45rem; font-size: 0.78rem; background: var(--surface);
+  color: var(--text); font-family: inherit; resize: none; outline: none;
+  line-height: 1.4; margin-top: 0.35rem;
+}
+.avail-input:focus { border-color: var(--pink); }
+.avail-input::placeholder { color: var(--muted); }
+.btn-row { display: flex; gap: 0.35rem; margin-top: 0.35rem; }
+.parse-btn {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: 0.3rem;
+  background: var(--blue-dark); color: white; border: none;
+  border-radius: 5px; padding: 0.35rem; font-size: 0.75rem;
+  cursor: pointer; font-family: inherit; transition: opacity 0.15s;
+}
+.parse-btn:hover { opacity: 0.85; }
+.parse-btn:disabled { opacity: 0.5; cursor: default; }
+.parse-btn-icon { flex-shrink: 0; }
+.reset-btn {
+  flex-shrink: 0;
+  background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+  border-radius: 5px; padding: 0.35rem 0.5rem; font-size: 0.72rem;
+  cursor: pointer; font-family: inherit; transition: background 0.15s, color 0.15s;
+}
+.reset-btn:hover { background: var(--border); color: var(--text); }
+.reset-btn:disabled { opacity: 0.4; cursor: default; }
+.reset-btn-ready:not(:disabled) {
+  background: var(--white); border-color: var(--blue-dark); color: var(--blue-dark);
+}
+.reset-btn-ready:not(:disabled):hover { background: var(--blue-dark); color: white; }
+.participant-stepper {
+  background: var(--white); border: 2px dashed var(--border);
+  border-radius: 8px; padding: 0.4rem 0.6rem;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.stepper-label { font-size: 0.8rem; color: var(--muted); }
+.stepper-btn {
+  width: 26px; height: 26px; border-radius: 50%; border: none;
+  background: var(--surface); color: var(--text); font-size: 1rem; font-weight: 700;
+  line-height: 1; cursor: pointer; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.stepper-btn:hover { background: var(--pink); color: white; }
+.stepper-btn:disabled { opacity: 0.35; cursor: default; background: var(--surface); color: var(--text); }
+.calendar-wrap { background: var(--white); border-radius: var(--radius); overflow: hidden; }
+.cal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.7rem 1rem; border-bottom: 1px solid var(--border);
+}
+.cal-title { font-size: 1.25rem; font-weight: 700; }
+.cal-nav { display: flex; gap: 0.35rem; align-items: center; }
+.nav-btn {
+  width: 30px; height: 30px; border-radius: 50%; border: none;
+  background: var(--surface); color: var(--text); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+.nav-btn:hover { background: var(--pink); color: white; }
+.nav-btn:active { transform: scale(0.92); }
+.nav-btn svg { width: 16px; height: 16px; display: block; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-day-header {
+  text-align: center; padding: 0.4rem 0;
+  font-size: 0.72rem; font-weight: 600;
+  background: var(--blue-dark); color: white;
+  border-left: 1px solid rgba(255,255,255,0.1);
+}
+.cal-day-header:last-child { border-left: none; }
+
+/* ---- THE KEY: each cell is a vertical timeline ---- */
+.cal-cell {
+  border: 0.5px solid var(--border);
+  height: var(--cell-h);
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+  background: var(--white);
+}
+.cal-cell:hover { filter: brightness(0.97); }
+.cal-cell.other-month { opacity: 0.3; }
+.cal-cell.today { box-shadow: inset 0 0 0 2px var(--pink); }
+.cal-cell.selected { background: rgba(232,97,122,0.04); }
+
+/* day number floats top-right */
+.day-num {
+  position: absolute;
+  top: 3px; right: 4px;
+  font-size: 0.75rem; font-weight: 700;
+  color: var(--text); z-index: 5; line-height: 1;
+}
+
+/* grey full-day overlay when anyone is completely unavailable */
+.full-unavail-overlay {
+  position: absolute; inset: 0;
+  background: rgba(180,190,215,0.38);
+  pointer-events: none; z-index: 2;
+}
+
+/* each participant gets a vertical column inside the cell */
+.p-col {
+  position: absolute;
+  top: 0; bottom: 0;
+}
+/* colored block within a participant column = available hours */
+.avail-block {
+  position: absolute;
+  left: 0; right: 0;
+  border-radius: 2px;
+}
+/* time label on the boundary line */
+.time-label {
+  position: absolute;
+  left: 0; right: 0;
+  font-size: 0.55rem;
+  color: rgba(255,255,255,0.9);
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+  z-index: 10;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* tooltip */
+.tooltip-box {
+  position: fixed; background: var(--white);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 0.65rem 0.9rem; font-size: 0.8rem; max-width: 210px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12); z-index: 999;
+  pointer-events: none; display: none;
+}
+.tooltip-date { font-weight: 700; margin-bottom: 0.4rem; font-size: 0.85rem; }
+.tooltip-row { display: flex; gap: 0.4rem; align-items: flex-start; margin-bottom: 0.25rem; }
+.tooltip-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 2px; flex-shrink: 0; }
+.tooltip-name { font-weight: 600; }
+.tooltip-detail { color: var(--muted); font-size: 0.75rem; }
+
+.status-bar {
+  font-size: 0.72rem; color: var(--muted);
+  padding: 0.35rem 0.9rem; border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.overlap-toggle {
+  display: flex; align-items: center; gap: 0.35rem;
+  cursor: pointer; user-select: none;
+}
+.overlap-toggle input { cursor: pointer; }
+.status-bar-right { display: flex; align-items: center; gap: 0.6rem; }
+.reset-sheet-btn {
+  background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+  border-radius: 5px; padding: 0.2rem 0.5rem; font-size: 0.68rem;
+  cursor: pointer; font-family: inherit; transition: background 0.15s, color 0.15s;
+}
+.reset-sheet-btn:hover { background: var(--border); color: var(--text); }
+.sheet-bar {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.4rem 1.25rem; background: var(--surface);
+  border-bottom: 1px solid var(--border); font-size: 0.78rem;
+}
+.sheet-bar-label { color: var(--muted); font-weight: 600; flex-shrink: 0; }
+.sheet-bar select {
+  border: 1px solid var(--border); border-radius: 5px; background: var(--white);
+  padding: 0.25rem 0.5rem; font-size: 0.78rem; font-family: inherit; color: var(--text);
+  cursor: pointer; max-width: 200px;
+}
+.sheet-new-btn {
+  border: 1px solid var(--border); border-radius: 5px; background: var(--white);
+  padding: 0.25rem 0.6rem; font-size: 0.75rem; cursor: pointer; font-family: inherit;
+  color: var(--blue-dark); font-weight: 600; flex-shrink: 0;
+}
+.sheet-new-btn:hover { background: var(--border); }
+.spinner {
+  display: inline-block; width: 9px; height: 9px;
+  border: 2px solid var(--border); border-top-color: var(--pink);
+  border-radius: 50%; animation: spin 0.7s linear infinite;
+  vertical-align: middle; margin-right: 3px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 680px) {
+  :root { --cell-h: 64px; }
+  .sheet-bar { padding: 0.35rem 0.8rem; font-size: 0.7rem; flex-wrap: wrap; }
+  .sheet-bar select { max-width: 140px; }
+  .status-bar-right { flex-wrap: wrap; gap: 0.4rem; }
+  .reset-sheet-btn { font-size: 0.64rem; }
+  header { padding: 0.45rem 0.8rem; flex-direction: column; justify-content: center; gap: 0.3rem; }
+  .logo { justify-content: center; width: 100%; }
+  .logo-img { max-height: 30px; max-width: 85%; }
+  .layout {
+    grid-template-columns: 1fr;
+    padding: 0.6rem 0.6rem;
+    gap: 0.6rem;
+    max-width: 100%;
+  }
+  .calendar-col { order: 1; }
+  .sidebar { order: 2; }
+  .cal-title { font-size: 1.05rem; }
+  .cal-nav { gap: 0.25rem; }
+  .nav-btn { width: 26px; height: 26px; }
+  .nav-btn svg { width: 14px; height: 14px; }
+  .cal-day-header { font-size: 0.6rem; padding: 0.3rem 0; }
+  .day-num { font-size: 0.65rem; }
+  .time-label { font-size: 0.46rem; }
+  .status-bar { flex-wrap: wrap; gap: 0.4rem; font-size: 0.68rem; }
+  .overlap-toggle { font-size: 0.68rem; }
+  .participant-card { padding: 0.6rem 0.65rem; }
+  .participant-name-input { font-size: 0.85rem; }
+}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+<div class="sheet-bar">
+  <span class="sheet-bar-label">גיליון:</span>
+  <select id="sheet-select" onchange="switchSheet(this.value)"></select>
+  <button class="sheet-new-btn" onclick="createNewSheet()">+ גיליון חדש</button>
+</div>
+<header>
+  <h1 class="logo"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABawAAADECAYAAABzwWatAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOdEVYdFNvZnR3YXJlAEZpZ21hnrGWYwAAGeVJREFUeAHt3bFuFFfbB/CzFgUF0uuCgiJSiJQixSfZkb7i7QJXgLkCmyswuQKbKwCuIPYVxL6CmO4tIn1GSpEiUhwpBQUSRqJIgTzfPms2ryHG3p0zs3tm5veTVptgh+x6z5zx/M8zzxlVYwkAAAAAAJZsJQEAAAAAQAEE1gAAAAAAFEFgDQAAAABAEQTWAAAAAAAUQWANAAAAAEARBNYAAAAAABRBYA0AAAAAQBEE1gAAAAAAFEFgDQAAAABAEQTWAAAAAAAUQWANAAAAAEARBNYAAAAAABRBYA0AAAAAQBEE1gAAAAAAFEFgDQAAAABAEQTWAAAAAAAUQWANAAAAAEARBNYAAAAAABRBYA0AAAAAQBEE1gAAAAAAFEFgDQAAAABAEQTWAAAAAAAUQWANAAAAAEARBNYAAAAAABRBYA0AAAAAQBEE1gAAAAAAFEFgDQAAAABAEQTWAAAAAAAUQWANAAAAAEARBNYAAAAAABRBYA0AAAAAQBEE1gAAAAAAFEFgDQAAAABAEQTWAAAAAAAUQWANAAAAAEARBNYAAAAAABRBYA0AAAAAQBEE1gAAAAAAFEFgDQAAAABAEQTWAAAAAAAUQWANAAAAAEARBNYAAAAAABRBYA0AAAAAQBEE1gAAAAAAFEFgDQAAAABAEQTWAAAAAAAU4UYCAABYkOrV3vixn9K745Ten46vSFZTWr2XVr7YnjwDdN7pUTqLeW78nP46OZ/nbq2n0Z2t8WMzQZddeh6/vZFWYmw7j9OQUTWWAAAA2jQObc5+fXQe4HzOF4/Tyt2d84tfgA6qfvs+VX8++/w33LybVtZ/mjxDp8R5/JeH50H158R5/OunCXIJrAEAgHbFRe7x/fNKw+tEtXWEOQAdc21YPSW0pmvmOY/f2Uor3/yQIIce1gAAQKvOTp7MdpEbTo/Ggc/zBNAlkzYJs4TVYXrHCXTEXOfxacsQyCCwBgAA2hMXuOOL13lUJ7sJoEvmXmiLxbmrWiRBKeqcx+f8fviUwBoAAGhNrUAmNnG6qkcmQEnqzlnvXiYoXfX6MM1tuuEo1HQjAQB02OHhYXr8+HGq4969e+mHH/TYg1b99Ueqoxpf6I5urSeA4tVdYLMwRxfUDZ7jv9OnnZoE1gBAp7158yadnJykOur+d0D7RjdWE0An1J2vzHMAl9ISBAAAaM/NL1MtqrKArqg7X5nn6IK649RdUmQQWAMAAK0Z3d6Yv4owLo4FOUBXxBy3ei/Na3T7QYLSje5sprnF8eAOAjIIrAEAgPaML1hHX8zXZ350dycBdMm889bozpaFObqhxnl8xXmcTAJrAACgVZMgZ8Zbg+N7J0EOQIeMVu+lmUPrcVA9+vppgq6Y9zxe544DuEhgDQAAtG5l/aerg+io4BoHOKO7uwmgi2L+moR1V7VCGAd5K//7f9ol0C3j8eo8ziLdSAAAAG2LC9lvfkgR5lR/Pk/Vu+OU/jqZVGyNbq2d324swAE6bhJaj0O96vXB+HGY0vvT8z+PCuzoWa3ylK6ansfvbKbq1X6q4hzuPE5LBNYAAMDifLgVfpQAeirmuXF4N2/fX+iEWHyJR4L2aAkCAAAAAEARBNYAAAAAQP+9P01n//kqnf36KFEugTUAAAAA0HuToDp6b7/aE1oXTGANAAAAAPRadfIkpdcH//0DoXWxBNYAAAAAQG9Vfz4fB9a7//xChNa/PJy0CqEcNxIAANCMuMW0TTdWzx+Qo+lxmvP33bz78TPdEgFP2yGPscEytX1eD8Z4+8afY/Xb489//fVBOjs+SSvrP/k9qxACawAAuml88XF2fD/VtoigpU1xgRuPuLAaP6+sfnf+77fWU9OqV3upKuiW2dGdrTT65odrvy9u/b20mmrRVu+dXwTP4O8xPe/4XESo0rYPY3n6mIzpGM/CnL9VvzxM1bvjVEvX57zp+Ijn8bgYjf95dGvtfIy0EDCdHY1SMeJ4+Pfv139fnBf/81UqweT11jh2J3Ng3fmsD+f16cL0xTE+Poc0rqCxMjHHeXJus/6+OJ5b4/uWElov6fMY3d0dP3ZSiQTWAAB0Vx9CurrivV94/2d/Pjv/h7jgjQu/O5vtXOTSrtOjNFgRNEUY+yGQ/XtMR3DzxeM0mi7KDFgVP6OhznvT8RHGx0k1fqqmXxvPdZOFrNsPVEd23SfntkG5+L4vjvEY0zHGb2+Mx/lmYj6Tdh+zjqllhtbLUPACjx7WAADQJ9Od78cXXFGtU73aT9Bp4wCh+nVrMqYnG2bBpyLcizHy87fGCP0ToeLrg/Mx7rw+l+q37/+70DWrD6H1IHpaF/weVVhf4/T0dPJYlJOTk5Tr7t27Hz1Thnk/W59fNy1izlhdXZ08KEcTc/d1zAlALdGzcXyBW43DnJWvn6o8pNtiPJ/sTlrUTKrftArhU8YIfTc9r4/HuTF+tUlbsOmdOvMaWqV1gQYfWH/11VcLD6UXKUKt9fX1yfPGxkb67rvvWgs9Dg8P0+PHj9MixHt5+vRpqivCpfjsuyA+r3jEZ3jv3r20trY2eW7L8+fP07NnNSf1lsVnHp/9rL7//vt0cHBw7fctImxsw/TYjvEQx3ab46JLZjm2uzrvx+c9nRPi837w4EGrQfYi58nff5+hL2MLjo6OOnM+uCjOt9vb2wlmFhXXEVq7uKUPPvQjNZ75rBgjP3876XUfbRSgd8yDV6qiIj13D4sIrcfziJ/xcgw+sO5qUDWrCGTiYjxMg7utra20s7PTeMjx5s2bhf08+7rAcJn4mU5/rtPPcBpWtfE5xs+21OPi7du3c31/ye+lCcfH57c2TY/xNsdFl/T5M48xHZ97PGI+iNAyFi7ieXOz+X52fT9HTnXxfQ7pPEiD4uL2l4eqhegHYQ3XeX96vlnsemxct56gd8yDl5tUoTe0UXTPf8bV+P0VtL3sR/SwHqC9vb307bffzlR5SpkiXInPMaoCnzzRo41z03Fx//59x/eARHgdC5Exrw8lYAYyRLWQ/q70RQQJTYUS9FOE1rHh2hB60TJMHxaj+eBDwNzoMT/9O4e80fcSCKwHKiqzHj58mPb3Nevvut3dXaE1H4nQMo5vofWwRHAdixUqb4Fr/fls0tMaeiE22zOeuUqETRbq6LPYmPbP54mUzmKTxTaCZaH1wgmsBy5uI1eR130RWgsn+dSjR48c3wMzXawAuE4lvKFHjGeuFRuvCZrosUm/5oHfSTA5F7xuMRcRWi+UwHrgohIvQi26LzYYVFnJRY7vYYqe5tO+5gCfpSqVPomxLEDgGtUrdxfTY9H+ZsBjPCrMszdZnIXQemEE1kyCjaEFnX3ckC4qK6eb8MHUEI9vkjZBA7C6asM8GvD6MEFfCCO5ThVV1tBj1euB3nUdLVF+e5wWRmi9EAJrJvSy7ofDw/wLT+Fm/zi+h8dCRf+tra0lyDXYC1t6yR0DXCsqUI0T+izG99Dagixr00mhdesE1ky4fbwfmvgchVz94/gepiYWsCjX+vp6gmxxkeVCi754505DZvDuZYI+G9SizDicX2poLLRulcCaCa0k+sEGe1zG8T1M5oP+irZWWoLQlErIR19EVaHQgOuY8+i7AS3KTDZZXPa83/HQenTzbiqVwJqJCDZU1nafz5DLCC6HyefeX6qradRffyToCwswXMcYofcGsnAXYXUxfem7HFoLrOkCYWc/CKkA+u3BgwcJGqMilT55/zbBlYbW35fBqQZwXo89OKqT3VSUD6F15xbFbpW7L47Amr8JOgH6wyJkf927dy9BY4Q39IkFGK5jjNB3fR/j4/dX/fooFSleW8dC69Gtcu/cvJHolOhbeZVlhs7RT/O613dRhCnLDFTmea2LZvGgXDHO2+wdu+zjgst18XNv4u+bd55c1tw17/ln2XI+72gH0qX3SvmiEmuUAAYkFupu2AsCOiuO31IX3MevK0LrtP5T0WHwRLQDKbglyOAD699///3a77l//36ti/Ctra30ww8/pEX66quvlhYYbGxsTB6z2tvbS48eLW9lbJbPflmW+TnGmK07bvf399Pjx4/nDmIifNnZ2fno3y8zb9/Wq95LHNdHR0dpXjHGF31chxgPMS64XlVVl/55zs/w2bNnaXNzMy3a8+fPJ8fUssw7T45Gy4m95j3/LFuc++IcWEf8bgHAZ7hjgFkIrOmzvldYjwPWlXEYXHTP6I6E1qPVe6lkgw+sVSlBMyKsrhOkxK3tP/74Y6vVq31grhqmf/3rX4l+iYWTOotlU/pXAwAwaH0NrT9X7RyLbC0syI7uLL4gax5aggDZ6obV29vbk8pVgKGIsLruHTSxwGfxCuAKqmYBhqFvoXW8n3//funfcfbzt80H1hGOF15hbdNFIMvx8XGtsDpagCwzrNYnfHj0BqcET548SXUtoy0NAAAU6UNoXXIf5kloPQ6cq1f7qY7qz+etBPKjO1updCqsgdoi9H348GGaV4Quu7u7CRZJYM2yRd/quotlUVmtf/UlbqymlW+u3lcgLhCq06O0CNe9lplEJc1v36fSRJ/D0RXvr3r3cnxRVd5dU6PbD9Lo5pef/frZyZPiKrM+N44WOZbTrfW08sV2ylWdvhi/7r1Ec1bu7ozH7OcXMBd5LEbgMVr9LuUq8TgM183pZ78ubz+mz7rmvNiFY3Ll66dXVpMu8j2MxsfbqIEwdHJeL63H/nW/QxX6+8g/TCutfxnnEu+OU6mqX7cmz3O14RjPi9XJbmpD6e1AgsAaqC02Dps3fInQRRsQYIhyqqujHQiXiNv/r6sQGV/YLkwT1SoR2pR4gRgX7Fe8v9E4SC0xsI7gNV11G25UPJUWlH3u57zIsTzLsTUrgXWzrrmFe6HHYryWJkKPEo/DcN0xUGhgfe3rLv2YvD3DRtqLCqxjjDfRNiEWZQoMrK8cK6X+PnKZi+1BehRaTxbzWjCpri65Kv0DLUGAWqJSsM7GYT/99JMNFoHByamuDtFGCQAAuERUjEd7kFk3OFySCK1nag/y+qC1hZm4c6ALBNZALXUqBeN2dhuGAUOUW11t7gQAgCv0KLRuqx1LV6qrg8AaClT6hoB1KwVtGAYMUdyNkjOvmzsBAGAG09B6ltYySzQJrWNDxcu+FpXVLbVJ6kp1dRBYz6D08BAWrW6loB6swBDlVFfbbBEAAOYQofX//NhMj/0WVb89TtWnfaonGy0Ou3f1lMAamMvx8XHtRZzT08I2mgBoWcyXdfr9T+ldDQAA81v5Zq/80Ppk96OAerLRourqCYE1MJcXL+rvUB9hN8CQ5FRXxwa17kwBAIB6OhVaR1Dd5kaLHaquDgLrFqkmpY9yWuS8fPkyAQxFzJfR87+ujY0Nmy0CAECGCK1HXzxOJYvQ+uznb1MrxkH1pB1IxwisWySwpo9yAmsV1sCQ5FRXB+1AAAA+8dcfCeY1+vppSqv3UtHet5MhdrG6OgisgYURWANDkVtdHRstqq4GLqreK4YBgFqi3cbpURqcW+udrK4OAmtgLtFTta6c6uymuQMCaNPz589Tju3t7QTwEYE1ANRydpJ352NXrfzPj6mrBNbAXHIC6wiJS6myFlgPz9u3bxMsQswvBwcHqa7YaHF9fT0BALBEN+pf+1KYAVZXj77Y7mQrkCmBNTCXtbW1lMPGiyzLmzdvEixChNU5d5Sorgagruq9BXpojMC6F6pXe+ctQYYkNlosfKPJ6wisgbnkVv3pYw30Xc5mi9G3emNjIwFALe8t0ANcVL3aT0PT1Y0WLxJYA3MRWAN8Xmy0mFNdvbOzkwAAgAYMcbPF2xud3WjxIoE1MLeoAKxLYA30WW519dbWVgIAAPINcbPFla+fpj4QWANziw3B6orNyHKqDwFKpboaAAAKEdXV0b96QPrQCmRKYA3MLbctyIsXLxJA3+zv1++PF9XVOYuBAADAf1VDawUSGy3e3U19IbAG5pbTEiRoCwL0zdHR0eRRV4TVuXMrAABwrhpYO5BJdXWPCKyBua2traUcWoIAfZNTXR20AwEAgIZEdXW0BBmI2GSxDxstXnQjAcwpqgBXV1cn/ajryKlCBChNLMJF/+q6YqNF1dXtqQZ0scL8JhsTva/3+8xcbqwm6JvRzS8T3TJavZdG6z+lhehJH1266exVXjFJ1/StujoIrIFaIlyp29pjuvGigAbogydP8m43VF0NS3Qrb18OgE6JEFmQTN8NbbPF8UJUH49rLUGAWnI3B1tmH+u6leEAn8qtrt7Y2LB4B8zG3QIAcK2zP5+nVkQwXOIdU6dHvezXLbAGasntY/3ixYu0LALrYXr79m2CpuVWV29vbycAAKAhrw9SG1bu7py31CkwtK5OdnsXWgusgVrW1/NuobXxIotmoYKm5VZXxzyae7cKAABwropWIG3ckRQtN6IH/K11ofWCCKyBWnJvYV9mSxCAJuzv523moroaAACaU7W02eLFTQ2F1oshsAZqWV1dzQqtozJRxSvQZTnV1TF/bm1tJQAAoAFRWX16lBp3824a3dn66I+E1u0TWAO15d7KfnR0lAC6KMLqnNZGOzs7CQAAaMZZSyHtKDZbvOzPhdatElgDteX2sf7jjz8SQBflbLaouhoAABoU1dUtbbZ4sR3IP74mtG6NwBqobW1tLeVQYQ10UW519ebmZgIAAJpRRSuQ9y20HI3q6thw8QpC63YIrIHaciusbbwIdFFOdXVQXQ0AAM1pK5QdfTHbJulC6+bdSAA1TTderFtpON14Mf4egC44PDzMqq6OsDpnw9rBi8qZd3MudrZRbQOwKDHnzTGPVe9eJuiUOTfJq6L1A1wUY6iNcRGbLd7emPnbI7RO49C6Or5f3O+fEVqHq9qblEZgDWSJKuuc8CaqrHM3bwRYlGfPnqUcNlvMNA5uzuIiAGAgzn552E4QA4VwXifX2av91IY64a7QujlaggBZcsPmly9VgQDdEH33c3rvq64GAIAGRSj8ai+1YRT9q+v8d9qDNEKFNZAlN3zRxxroiv39vOoNmy0CWVTZAsBHqtcHqRVRKf25djV3ttJ1VFrnE1gDWdbW1lKOnGrFunJamADDFPPG3t5eqivuRtH+CAAAmlO9PkytiDZ0vz669EsrMwTWQWidR0sQIEtUWOdsmjjdeBHaZqGCHE+e5N06p7oaAAAa1laFdUO0B6lPYA1ki40XcwgSgZLFHHVwUP+X4VjYi/7VAABAQz7XsqMwQut6BNZAttzA2saLQMmidVHOnSA7O93YiZtMN+8mAAAWozp9kbqi+ND6Vd5ePW0QWAPZcvtY23gRKFlOOxDV1QAA0LzqXbdyhGJD63hdtx+k0gxq08XYLOnFi+6swEBX5G4kpiUIUKqors6Zo/SuBgCAFvx1krqmuI0Yx69npdDK70EF1hFWR2gNNGu68WLdW+YF1kCp9vfzbo9TXQ0AAC3oWIX1VDGhdcFhddASBGhETh9rgTVQoliEy1nojrA6FvQAAIAGdbC6+qKltwcpPKwOAusWRcUpDEVOKJOzmRlAWw4ODlIO7UAAADrMhsq0aGmhdQfC6iCwbpHAmiFRJQ30zeHhYaor7jrJ7e8PAEUT5gHL0vEK66mFh9YdCauDwBpoxPFxN/tHAVwm7vzIqbDe3t5ODIzgBgCAOS0stO5QWB0E1kC2qK7W1gPok9ioOYfqaqBRPakkA4BG9KxQoPXQumNhdRBYA9mOjo5SjkW3z3n79m0CuEpOdbXNFgEYhA4FHzA3d06xYK2F1h0Mq4PAGsi2v7+fckSv10V68+ZNYnj0WWceOQtxDx48SAzPSHADDI15D6BRTYfWozubnQyrg8AayBIhYG6FtUpEoCQxr+UscGxsbCQGSHADAP3hvM6SNBVaR1g9+mavs2NZYA1kefLkScqlGhEoycuXL1NdelcPmAtbYEi0S6DvnNdZotzQ+u+wusME1kCWJqqrVSMCJcmprhZYD5gLW2BIzHn0nFZfLFvd0LoPYXUQWAO17e3tZfcF3tzcTAAlyZnXvvvuu8RAubAFhsScR98Z4xRg3tC6L2F1EFgDteW2A4nq6q2trQRQktPT01SXnvwDdvPLBDAUqk/pPW1vKMSsoXWfwupwIwHU0ER19Y8//ijcAYqzuuoivFjxi3qhF5CjJl/XIt9jU6HToj+bG/9Kg2NczPD/6+G4KDU0W23ujqKYP6suhoOLfM19Dk9LfW+31lJjuvr5lXzeide2ei8NRYTWaRxaV8f3U3r/z+KavoXVYVSNJQAAAAAAilS9O/5HaN3HsDpoCQIAAAAAULBP24P0NawOKqwBAAAAADogKq3T64M0urub+kpgDQAAAABAEbQEAQAAAACgCAJrAAAAAACKILAGAAAAAKAIAmsAAAAAAIogsAYAAAAAoAgCawAAAAAAiiCwBgAAAACgCAJrAAAAAACKILAGAAAAAKAIAmsAAAAAAIogsAYAAAAAoAgCawAAAAAAiiCwBgAAAACgCAJrAAAAAACKILAGAAAAAKAIAmsAAAAAAIogsAYAAAAAoAgCawAAAAAAiiCwBgAAAACgCAJrAAAAAACKILAGAAAAAKAIAmsAAAAAAIogsAYAAAAAoAgCawAAAAAAiiCwBgAAAACgCAJrAAAAAACKILAGAAAAAKAIAmsAAAAAAIogsAYAAAAAoAgCawAAAAAAiiCwBgAAAACgCAJrAAAAAACKILAGAAAAAKAIAmsAAAAAAIogsAYAAAAAoAgCawAAAAAAiiCwBgAAAACgCAJrAAAAAACKILAGAAAAAKAIAmsAAAAAAIogsAYAAAAAoAgCawAAAAAAiiCwBgAAAACgCAJrAAAAAACKILAGAAAAAKAIAmsAAAAAAIrw/y4ihe0HIgrlAAAAAElFTkSuQmCC" alt="אותיות חיות - לוח חזרות" class="logo-img"></h1>
+  <span id="save-status" style="color:var(--muted);font-size:0.75rem;"></span>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-header" id="count-label">משתתפים</div>
+    <div id="selected-day-label" style="font-size:0.8rem;font-weight:600;color:var(--pink);padding:0 0.2rem;min-height:1rem;"></div>
+    <div id="participants-list"></div>
+    <div class="participant-stepper">
+      <button class="stepper-btn" onclick="addParticipant()" title="הוסף משתתף">+</button>
+      <span class="stepper-label">הסר / הוסף משתתף</span>
+      <button class="stepper-btn" id="stepper-minus" onclick="removeParticipant()" title="הסר משתתף">−</button>
+    </div>
+  </div>
+  <div class="calendar-col">
+    <div class="calendar-wrap">
+      <div class="cal-header">
+        <div class="cal-title" id="month-title"></div>
+        <div class="cal-nav">
+          <button class="nav-btn" onclick="nextMonth()" title="החודש הבא" aria-label="החודש הבא"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+          <button class="nav-btn" onclick="prevMonth()" title="החודש הקודם" aria-label="החודש הקודם"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+        </div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="status-bar">
+        <span id="hint-text">ריחוף על יום לפרטים • לחיצה לעריכה</span>
+        <div class="status-bar-right">
+          <button class="reset-sheet-btn" onclick="resetSheet()">אפס את כל הגיליון</button>
+          <label class="overlap-toggle">
+            <input type="checkbox" id="overlap-toggle" onchange="toggleOverlapMode()">
+            הצג זמנים אפשריים בלבד
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip-box" id="tooltip"></div>
+
+<script>
+const COLORS = ['#E8617A','#F4913A','#F5C842','#4A90D9','#7B68EE','#2ECC71','#E91E8C','#00BCD4'];
+const HE_MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const HE_DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+
+function formatDateDM(day, month) {
+  return String(day).padStart(2,'0') + '.' + String(month+1).padStart(2,'0');
+}
+
+const TIME_START = 9;
+const TIME_END = 22;
+const TIME_RANGE = TIME_END - TIME_START; // 13 hours
+
+function timeToFrac(h, m = 0) {
+  return Math.max(0, Math.min(1, (h + m/60 - TIME_START) / TIME_RANGE));
+}
+
+// Parse "after 20:00" / "אחרי 20:00" / "17:00-21:00" etc into {start, end} fractions
+function parseTimeSlots(times) {
+  const slots = [];
+  for (const t of (times || [])) {
+    const afterMatch = t.match(/(?:after|אחרי|מ[–-]?)\s*(\d{1,2})(?::(\d{2}))?/i);
+    const rangeMatch = t.match(/(\d{1,2})(?::(\d{2}))?\s*[-–]\s*(\d{1,2})(?::(\d{2}))?/);
+    const beforeMatch = t.match(/(?:before|לפני|עד)\s*(\d{1,2})(?::(\d{2}))?/i);
+    const fromMatch = t.match(/(?:from|from|מ)\s*(\d{1,2})(?::(\d{2}))?/i);
+
+    if (rangeMatch) {
+      slots.push({
+        start: timeToFrac(+rangeMatch[1], +(rangeMatch[2]||0)),
+        end: timeToFrac(+rangeMatch[3], +(rangeMatch[4]||0))
+      });
+    } else if (afterMatch) {
+      slots.push({
+        start: timeToFrac(+afterMatch[1], +(afterMatch[2]||0)),
+        end: 1
+      });
+    } else if (beforeMatch) {
+      slots.push({
+        start: 0,
+        end: timeToFrac(+beforeMatch[1], +(beforeMatch[2]||0))
+      });
+    } else {
+      // Generic time mention — treat as a point and extend 1.5h
+      const ptMatch = t.match(/(\d{1,2})(?::(\d{2}))?/);
+      if (ptMatch) {
+        const f = timeToFrac(+ptMatch[1], +(ptMatch[2]||0));
+        slots.push({ start: f, end: Math.min(1, f + 1.5/TIME_RANGE) });
+      }
+    }
+  }
+  // If no parseable slots but not unavailable: treat whole day as available
+  if (slots.length === 0) {
+    slots.push({ start: 0, end: 1 });
+  }
+  return slots;
+}
+
+// Local, no-AI interpretation of free text into {unavailable, times}.
+// Converts spelled-out Hebrew hour words ("שש", "ארבע", "שתים עשרה"...) into
+// digits so parseTimeSlots' digit-based regexes can read them. A bare word
+// number 1–8 is assumed to mean PM (the planner's visible range is 9–22),
+// unless "בבוקר" (in the morning) appears anywhere in the text.
+function hebrewWordTimeToDigits(text) {
+  const morning = /בבוקר/.test(text);
+  const toHour = n => (n >= 1 && n <= 8 && !morning) ? n + 12 : n;
+  let result = text;
+  // Two-word elevens/twelves must be converted before the single-word map,
+  // since e.g. "עשר" alone would otherwise consume part of "אחד עשר".
+  result = result.replace(/אחת\s*עשרה|אחד\s*עשר/g, () => String(toHour(11)));
+  result = result.replace(/שתים\s*עשרה|שתיים\s*עשרה|שנים\s*עשר|שני\s*עשר/g, () => String(toHour(12)));
+  const singles = [
+    [/שלושה|שלוש/g, 3], [/ארבעה|ארבע/g, 4], [/חמישה|חמש/g, 5],
+    [/שישה|שש/g, 6], [/שבעה|שבע/g, 7], [/שמונה/g, 8],
+    [/תשעה|תשע/g, 9], [/עשרה|עשר/g, 10],
+    [/שתיים|שתים|שני|שתי/g, 2], [/אחת|אחד/g, 1],
+  ];
+  singles.forEach(([re, n]) => { result = result.replace(re, () => String(toHour(n))); });
+  // "בין X ל Y" → "X-Y" so the existing range regex picks it up.
+  result = result.replace(/(\d{1,2}(?::\d{2})?)\s*ל\s*(\d{1,2}(?::\d{2})?)/g, '$1-$2');
+  return result;
+}
+
+// Relies on the same phrasing parseTimeSlots already understands
+// (אחרי/לפני/range/a bare hour); only a bare "can't" phrase with no
+// time mentioned is treated as a full-day block.
+function localParseAvailability(text) {
+  const converted = hebrewWordTimeToDigits(text);
+  const hasDigits = /\d/.test(converted);
+  const unavailableKeywords = /לא\s*(יכול|פנוי|זמין\b)|אין\s*אפשרות|cannot|can'?t|unavailable|not\s*available/i;
+  if (unavailableKeywords.test(text) && !hasDigits) {
+    return { unavailable: true, times: [] };
+  }
+  return { unavailable: false, times: converted.trim() ? [converted.trim()] : [] };
+}
+
+// Get the earliest start time (as hour float) across all participants for a day
+function earliestStart(dayData, plist) {
+  let earliest = null;
+  for (const p of plist) {
+    const slot = dayData[p.id];
+    if (!slot || slot.unavailable) continue;
+    const ss = parseTimeSlots(slot.times);
+    for (const s of ss) {
+      const h = TIME_START + s.start * TIME_RANGE;
+      if (earliest === null || h < earliest) earliest = h;
+    }
+  }
+  return earliest;
+}
+
+let currentYear, currentMonth;
+let participants = [];
+let availData = {};
+let inputTexts = {};  // { "pid|dateKey": "raw text" }
+let selectedDay = null;
+let lastSidebarDayKey; // tracks which day's textareas are currently live, to avoid leaking unsaved text across a day switch
+let showOverlapOnly = false;
+let sheets = [];
+let currentSheetId = 'default';
+
+// ---- Firebase: shared, real-time data (everyone who opens the link sees
+// and edits the same sheets/participants/availability, live). ----
+const firebaseConfig = {
+  apiKey: "AIzaSyB7pmmmAm3XHHoIzYQIxbxBoEQVk-gZ1XE",
+  authDomain: "otiyot-chayot-luach.firebaseapp.com",
+  databaseURL: "https://otiyot-chayot-luach-default-rtdb.firebaseio.com",
+  projectId: "otiyot-chayot-luach",
+  storageBucket: "otiyot-chayot-luach.firebasestorage.app",
+  messagingSenderId: "503023624566",
+  appId: "1:503023624566:web:c5c114ebab24a4e6d29a57"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+function sheetPath(id) { return 'sheets/' + id; }
+
+// Restores focus + in-progress typed text to a field (by id) after a
+// render triggered by a remote (another user's) change, so someone else's
+// edit never wipes out what you're in the middle of typing.
+function withFocusPreserved(fn) {
+  const active = document.activeElement;
+  const id = active && active.id;
+  const isTextInput = active && ('value' in active) && typeof active.selectionStart === 'number';
+  const value = isTextInput ? active.value : undefined;
+  const selStart = isTextInput ? active.selectionStart : null;
+  const selEnd = isTextInput ? active.selectionEnd : null;
+  fn();
+  if (id) {
+    const el = document.getElementById(id);
+    if (el && el !== document.activeElement) {
+      if (value !== undefined) el.value = value;
+      el.focus();
+      if (selStart != null && el.setSelectionRange) {
+        try { el.setSelectionRange(selStart, selEnd); } catch(e) {}
+      }
+    }
+  }
+}
+
+function loadSheetsRegistry() {
+  currentSheetId = localStorage.getItem('mp_current_sheet') || 'default';
+  db.ref('sheetsRegistry').on('value', snap => {
+    const reg = snap.val();
+    sheets = (reg && Array.isArray(reg) && reg.length) ? reg : [{ id: 'default', name: 'לוח ראשי' }];
+    if (!sheets.some(s => s.id === currentSheetId)) currentSheetId = sheets[0].id;
+    renderSheetBar();
+    subscribeSheetData(currentSheetId);
+  });
+}
+
+function persistSheetsRegistry() {
+  localStorage.setItem('mp_current_sheet', currentSheetId);
+  db.ref('sheetsRegistry').set(sheets);
+}
+
+let subscribedSheetId = null;
+let sheetDataRef = null;
+function subscribeSheetData(id) {
+  if (subscribedSheetId === id) return;
+  if (sheetDataRef) sheetDataRef.off();
+  subscribedSheetId = id;
+  sheetDataRef = db.ref(sheetPath(id));
+  sheetDataRef.on('value', snap => {
+    const d = snap.val() || {};
+    withFocusPreserved(() => {
+      participants = d.participants || defaultParticipants();
+      availData = d.avail || {};
+      inputTexts = d.inputTexts || {};
+      renderAll();
+    });
+  });
+}
+
+function renderSheetBar() {
+  const sel = document.getElementById('sheet-select');
+  sel.innerHTML = sheets.map(s =>
+    `<option value="${escT(s.id)}"${s.id === currentSheetId ? ' selected' : ''}>${escT(s.name)}</option>`
+  ).join('');
+}
+
+function switchSheet(id) {
+  if (id === currentSheetId) return;
+  currentSheetId = id;
+  localStorage.setItem('mp_current_sheet', currentSheetId);
+  selectedDay = null;
+  subscribeSheetData(id);
+  renderSheetBar();
+}
+
+function createNewSheet() {
+  const name = prompt('שם הגיליון החדש:');
+  if (!name || !name.trim()) { renderSheetBar(); return; }
+  const id = 'sheet_' + Date.now();
+  sheets.push({ id, name: name.trim() });
+  currentSheetId = id;
+  localStorage.setItem('mp_current_sheet', currentSheetId);
+  persistSheetsRegistry();
+  db.ref(sheetPath(id)).set({ participants: defaultParticipants(), avail: {}, inputTexts: {} });
+  selectedDay = null;
+  subscribeSheetData(id);
+  renderSheetBar();
+}
+
+function resetSheet() {
+  if (!confirm('לאפס את כל הזמינות שהוזנה בגיליון הזה? לא ניתן לבטל פעולה זו.')) return;
+  availData = {};
+  inputTexts = {};
+  persistAvailData();
+  selectedDay = null;
+  clearDayLabel();
+  renderCalendar();
+  renderSidebar();
+}
+
+function toggleOverlapMode() {
+  showOverlapOnly = document.getElementById('overlap-toggle').checked;
+  renderCalendar();
+}
+
+// The common window where every participant who has entered data is
+// available, for one day. Participants with no data yet don't constrain it.
+// A participant marked unavailable all day has zero availability, so no
+// common window can exist. Returns null when there's no common window
+// (or nobody has entered data).
+function computeOverlap(dayData) {
+  let lo = 0, hi = 1, any = false;
+  for (const p of participants) {
+    const slot = dayData[p.id];
+    if (!slot) continue;
+    if (slot.unavailable) return null;
+    const segs = parseTimeSlots(slot.times);
+    if (segs.length === 0) continue;
+    any = true;
+    lo = Math.max(lo, Math.min(...segs.map(s => s.start)));
+    hi = Math.min(hi, Math.max(...segs.map(s => s.end)));
+  }
+  if (!any || lo >= hi) return null;
+  return { start: lo, end: hi };
+}
+
+(function init() {
+  const now = new Date();
+  currentYear = now.getFullYear();
+  currentMonth = now.getMonth();
+  loadSheetsRegistry();
+  renderAll();
+})();
+
+function defaultParticipants() {
+  return [
+    { id: 'p1', name: 'ענבל', color: COLORS[0] },
+    { id: 'p2', name: 'איתן', color: COLORS[1] },
+    { id: 'p3', name: 'מורן', color: COLORS[2] },
+  ];
+}
+
+function saveParticipants() {
+  showSaveStatus();
+  db.ref(sheetPath(currentSheetId) + '/participants').set(participants);
+  doneSaveStatus();
+  document.getElementById('count-label').textContent = 'משתתפים: ' + participants.length;
+}
+
+function persistAvailData() {
+  db.ref(sheetPath(currentSheetId)).update({ avail: availData, inputTexts: inputTexts });
+}
+
+function saveAvail(dateKey, pid, slots, rawText) {
+  showSaveStatus();
+  if (!availData[dateKey]) availData[dateKey] = {};
+  availData[dateKey][pid] = slots;
+  if (rawText !== undefined) inputTexts[pid + '|' + dateKey] = rawText;
+  persistAvailData();
+  doneSaveStatus();
+  renderCalendar();
+}
+
+function showSaveStatus() { document.getElementById('save-status').textContent = 'שומר...'; }
+function doneSaveStatus() {
+  document.getElementById('save-status').textContent = '✓ נשמר';
+  setTimeout(() => document.getElementById('save-status').textContent = '', 1500);
+}
+
+function renderAll() {
+  renderSidebar(); renderCalendar();
+  document.getElementById('count-label').textContent = 'משתתפים: ' + participants.length;
+}
+
+function renderSidebar() {
+  const list = document.getElementById('participants-list');
+
+  const dayKey = selectedDay
+    ? selectedDay.year + '-' + String(selectedDay.month+1).padStart(2,'0') + '-' + String(selectedDay.day).padStart(2,'0')
+    : null;
+
+  // Save whatever is currently (unsaved) typed, but only when re-rendering
+  // the same day — switching to a different day must not carry over text.
+  const savedTexts = {};
+  if (dayKey === lastSidebarDayKey) {
+    participants.forEach(p => {
+      const el = document.getElementById('ai-' + p.id);
+      if (el && el.value) savedTexts[p.id] = el.value;
+    });
+  }
+  lastSidebarDayKey = dayKey;
+
+  list.innerHTML = '';
+
+  participants.forEach(p => {
+    const slots = dayKey && availData[dayKey] ? (availData[dayKey][p.id] || null) : null;
+
+    // Determine what text to show in textarea:
+    // 1. What user is currently typing (savedTexts)
+    // 2. Previously saved raw text for this day
+    const storedRaw = dayKey ? (inputTexts[p.id + '|' + dayKey] || '') : '';
+    const currentText = savedTexts[p.id] !== undefined ? savedTexts[p.id] : storedRaw;
+
+    let statusHtml = '';
+    if (dayKey) {
+      if (!slots) {
+        statusHtml = `<div class="participant-avail" style="color:var(--muted);font-size:0.72rem">לא צוין עדיין</div>`;
+      } else if (slots.unavailable) {
+        statusHtml = `<div class="participant-avail" style="color:#E8617A">❌ לא יכול/ה</div>`;
+      } else {
+        const times = slots.times || [];
+        statusHtml = `<div class="participant-avail" style="color:#2a9d5c">✓ ${times.length ? times.join(', ') : 'זמין/ה כל היום'}</div>`;
+      }
+    }
+
+    const card = document.createElement('div');
+    card.className = 'participant-card';
+    card.style.borderColor = slots ? (slots.unavailable ? '#E8617A' : p.color) : 'transparent';
+
+    const dayLabel = dayKey ? `ליום ${selectedDay.day} ${HE_MONTHS[selectedDay.month]}` : '';
+    const dateLabel = dayKey ? formatDateDM(selectedDay.day, selectedDay.month) : '';
+    const placeholder = dayKey
+      ? `מה ${p.name||'המשתתף'} יכול ${dayLabel}? למשל: אחרי 20:00 / לא יכול`
+      : 'בחר יום בלוח ואז כתוב כאן';
+
+    card.innerHTML = `
+      <div class="participant-top">
+        <span class="participant-badge" style="background:${p.color}">${escT(p.name ? p.name[0] : '?')}</span>
+        <input class="participant-name-input" id="name-${escT(p.id)}" value="${escT(p.name)}" placeholder="שם משתתף"
+               oninput="updateName('${escT(p.id)}', this.value)" onblur="saveParticipants()">
+      </div>
+      ${statusHtml}
+      <textarea class="avail-input" id="ai-${escT(p.id)}" placeholder="${escT(placeholder)}" rows="2" ${!dayKey ? 'disabled' : ''}></textarea>
+      <div class="btn-row">
+        <button class="parse-btn" id="btn-${escT(p.id)}" onclick="parseAvail('${escT(p.id)}')" ${!dayKey ? 'disabled' : ''}>${smileyIconSVG(p.color)}הזן בתאריך ${escT(dateLabel)}</button>
+        <button class="reset-btn${slots ? ' reset-btn-ready' : ''}" onclick="resetAvail('${escT(p.id)}')" ${(!dayKey || !slots) ? 'disabled' : ''} title="איפוס">איפוס</button>
+      </div>
+    `;
+    list.appendChild(card);
+
+    // Restore text into textarea (after innerHTML, so element exists)
+    const ta = document.getElementById('ai-' + p.id);
+    if (ta && currentText) ta.value = currentText;
+  });
+
+  const minusBtn = document.getElementById('stepper-minus');
+  if (minusBtn) minusBtn.disabled = participants.length === 0;
+}
+
+function escT(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// A simple, naive hand-drawn-style smiley, tinted in a participant's color.
+function smileyIconSVG(color) {
+  return `<svg class="parse-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="12" cy="12" r="9"/>
+    <circle cx="8.7" cy="10" r="1" fill="${color}" stroke="none"/>
+    <circle cx="15.3" cy="10" r="1" fill="${color}" stroke="none"/>
+    <path d="M8 14.5c1.1 1.3 2.5 2 4 2s2.9-0.7 4-2"/>
+  </svg>`;
+}
+
+function updateName(pid, val) {
+  const p = participants.find(x => x.id === pid);
+  if (p) p.name = val;
+}
+
+function addParticipant() {
+  const id = 'p' + Date.now();
+  participants.push({ id, name: '', color: COLORS[participants.length % COLORS.length] });
+  saveParticipants(); renderSidebar(); renderCalendar();
+}
+
+function removeParticipant() {
+  if (participants.length === 0) return;
+  const removed = participants.pop();
+  Object.keys(availData).forEach(dateKey => {
+    if (availData[dateKey]) delete availData[dateKey][removed.id];
+  });
+  persistAvailData();
+  saveParticipants(); renderSidebar(); renderCalendar();
+}
+
+// Clears one participant's entry for the selected day back to blank/white.
+function resetAvail(pid) {
+  if (!selectedDay) return;
+  const { year, month, day } = selectedDay;
+  const dateKey = year + '-' + String(month+1).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+  if (availData[dateKey]) delete availData[dateKey][pid];
+  delete inputTexts[pid + '|' + dateKey];
+  const ta = document.getElementById('ai-' + pid);
+  if (ta) ta.value = '';
+  persistAvailData();
+  renderSidebar(); renderCalendar();
+}
+
+async function parseAvail(pid) {
+  if (!selectedDay) { alert('יש לבחור יום בלוח תחילה'); return; }
+
+  const btn = document.getElementById('btn-' + pid);
+  const inp = document.getElementById('ai-' + pid);
+  const text = inp ? inp.value.trim() : '';
+  if (!text) return;
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> מעבד...';
+
+  const { year, month, day } = selectedDay;
+  const dateKey = year + '-' + String(month+1).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+
+  try {
+    const parsed = localParseAvailability(text);
+    saveAvail(dateKey, pid, { unavailable: !!parsed.unavailable, times: parsed.times || [] }, text);
+    renderSidebar();
+  } catch(e) { alert('שגיאה: ' + e.message); }
+
+  btn.disabled = false;
+  const p = participants.find(x => x.id === pid);
+  btn.innerHTML = (p ? smileyIconSVG(p.color) : '') + 'הזן בתאריך ' + formatDateDM(day, month);
+}
+
+function renderCalendar() {
+  document.getElementById('month-title').textContent = HE_MONTHS[currentMonth] + ' ' + currentYear;
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+
+  HE_DAYS.forEach(d => {
+    const h = document.createElement('div');
+    h.className = 'cal-day-header';
+    h.textContent = d;
+    grid.appendChild(h);
+  });
+
+  const firstDay = new Date(currentYear, currentMonth, 1);
+  const startOffset = firstDay.getDay();
+  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+  const prevDays = new Date(currentYear, currentMonth, 0).getDate();
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const todayKey = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
+
+  for (let i = 0; i < startOffset; i++) {
+    const cell = makeEmptyCell(prevDays - startOffset + i + 1);
+    grid.appendChild(cell);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateKey = currentYear + '-' + String(currentMonth+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+    const cellDate = new Date(currentYear, currentMonth, d);
+    const isPast = cellDate < today;
+    const isToday = dateKey === todayKey;
+    grid.appendChild(makeDayCell(d, dateKey, isToday, isPast));
+  }
+
+  const totalCells = startOffset + daysInMonth;
+  const remaining = (7 - totalCells % 7) % 7;
+  for (let i = 1; i <= remaining; i++) {
+    grid.appendChild(makeEmptyCell(i));
+  }
+}
+
+function makeEmptyCell(num) {
+  const cell = document.createElement('div');
+  cell.className = 'cal-cell other-month';
+  const dn = document.createElement('div');
+  dn.className = 'day-num'; dn.textContent = num;
+  cell.appendChild(dn);
+  return cell;
+}
+
+function makeDayCell(d, dateKey, isToday, isPast) {
+  const cell = document.createElement('div');
+  cell.className = 'cal-cell';
+  if (isToday) cell.classList.add('today');
+
+  const sel = selectedDay;
+  if (sel && sel.year === currentYear && sel.month === currentMonth && sel.day === d) {
+    cell.classList.add('selected');
+  }
+
+  const dn = document.createElement('div');
+  dn.className = 'day-num'; dn.textContent = d;
+  if (isPast) dn.style.color = 'var(--muted)';
+  cell.appendChild(dn);
+
+  if (isPast) {
+    cell.style.background = 'rgba(180,190,215,0.18)';
+    cell.style.cursor = 'default';
+    return cell;
+  }
+
+  const dayData = availData[dateKey] || {};
+  const n = participants.length;
+  if (n === 0) return cell;
+
+  const hasAnyData = participants.some(p => dayData[p.id]);
+  const overlap = showOverlapOnly ? computeOverlap(dayData) : null;
+
+  // Only in "show only possible times" mode does a lack of any common
+  // window (someone unavailable all day, or no shared hours) greyscale
+  // the whole cell; otherwise each participant just gets their own column.
+  if (showOverlapOnly && hasAnyData && !overlap) {
+    const overlay = document.createElement('div');
+    overlay.className = 'full-unavail-overlay';
+    cell.appendChild(overlay);
+    if (!isPast) {
+      cell.onclick = () => selectDay(d, dateKey);
+      cell.onmouseenter = e => showTooltip(e, dateKey, d);
+      cell.onmouseleave = () => hideTooltip();
+    }
+    return cell;
+  }
+
+  // Draw vertical columns for each participant (only available ones reach here)
+  participants.forEach((p, i) => {
+    const col = document.createElement('div');
+    col.className = 'p-col';
+    const colW = 100 / n;
+    col.style.right = (i * colW) + '%';
+    col.style.width = colW + '%';
+
+    const slot = dayData[p.id];
+    if (!slot) {
+      cell.appendChild(col);
+      return;
+    }
+
+    // Default the whole column to blocked/grey; available slots are
+    // drawn as colored blocks on top, leaving unavailable time grey.
+    col.style.background = 'rgba(180,190,215,0.38)';
+
+    // Unavailable all day → leave this participant's column fully grey,
+    // without affecting anyone else's column.
+    if (slot.unavailable) {
+      cell.appendChild(col);
+      return;
+    }
+
+    {
+      // Parse time slots and draw colored blocks
+      let timeSlots = parseTimeSlots(slot.times);
+      if (overlap) {
+        timeSlots = timeSlots
+          .map(ts => ({ start: Math.max(ts.start, overlap.start), end: Math.min(ts.end, overlap.end) }))
+          .filter(ts => ts.start < ts.end);
+      }
+      timeSlots.forEach(ts => {
+        if (ts.start >= ts.end) return;
+        const topPct = (ts.start * 100) + '%';
+        const heightPct = ((ts.end - ts.start) * 100) + '%';
+        const block = document.createElement('div');
+        block.className = 'avail-block';
+        block.style.top = topPct;
+        block.style.height = heightPct;
+        block.style.background = p.color;
+        block.style.opacity = '0.85';
+
+        // Time label at the start boundary (if not at top)
+        if (ts.start > 0.01) {
+          const h = TIME_START + ts.start * TIME_RANGE;
+          const hh = Math.floor(h);
+          const mm = Math.round((h - hh) * 60);
+          const label = document.createElement('div');
+          label.className = 'time-label';
+          label.textContent = hh + ':' + String(mm).padStart(2,'0');
+          label.style.top = '2px';
+          label.style.background = p.color;
+          label.style.borderRadius = '2px 2px 0 0';
+          block.appendChild(label);
+        }
+        // Time label at the end boundary (if not at bottom)
+        if (ts.end < 0.99) {
+          const h = TIME_START + ts.end * TIME_RANGE;
+          const hh = Math.floor(h);
+          const mm = Math.round((h - hh) * 60);
+          const label = document.createElement('div');
+          label.className = 'time-label';
+          label.textContent = hh + ':' + String(mm).padStart(2,'0');
+          label.style.bottom = '2px';
+          label.style.background = p.color;
+          label.style.borderRadius = '0 0 2px 2px';
+          block.appendChild(label);
+        }
+
+        col.appendChild(block);
+      });
+    }
+    cell.appendChild(col);
+  });
+
+  if (!isPast) {
+    cell.onclick = () => selectDay(d, dateKey);
+    cell.onmouseenter = e => showTooltip(e, dateKey, d);
+    cell.onmouseleave = () => hideTooltip();
+  }
+  return cell;
+}
+
+function selectDay(d, dateKey) {
+  selectedDay = { year: currentYear, month: currentMonth, day: d };
+  renderCalendar(); renderSidebar();
+  document.getElementById('hint-text').textContent = d + ' ' + HE_MONTHS[currentMonth];
+  const lbl = document.getElementById('selected-day-label');
+  if (lbl) lbl.textContent = '📌 ' + d + ' ' + HE_MONTHS[currentMonth] + ' — הזן זמינות:';
+}
+
+function showTooltip(e, dateKey, d) {
+  const tt = document.getElementById('tooltip');
+  const dayData = availData[dateKey] || {};
+  let html = `<div class="tooltip-date">${d} ${HE_MONTHS[currentMonth]}</div>`;
+  let hasAny = false;
+  participants.forEach(p => {
+    const slot = dayData[p.id];
+    if (slot) {
+      hasAny = true;
+      html += `<div class="tooltip-row">
+        <div class="tooltip-dot" style="background:${p.color}"></div>
+        <div>
+          <div class="tooltip-name">${escT(p.name)}</div>
+          <div class="tooltip-detail">${slot.unavailable ? '❌ לא יכול/ה' : (slot.times && slot.times.length ? slot.times.join(', ') : '✓ זמין/ה כל היום')}</div>
+        </div>
+      </div>`;
+    }
+  });
+  if (!hasAny) html += '<div style="color:var(--muted);font-size:0.78rem">לא הוזן מידע</div>';
+  tt.innerHTML = html;
+  tt.style.display = 'block';
+  const x = e.clientX + 14, y = e.clientY - 10;
+  tt.style.left = Math.min(x, window.innerWidth - 230) + 'px';
+  tt.style.top = Math.max(10, y) + 'px';
+}
+function hideTooltip() { document.getElementById('tooltip').style.display = 'none'; }
+
+function clearDayLabel() {
+  const lbl = document.getElementById('selected-day-label');
+  if (lbl) lbl.textContent = '';
+}
+function prevMonth() {
+  if (currentMonth === 0) { currentMonth = 11; currentYear--; } else currentMonth--;
+  selectedDay = null; clearDayLabel(); renderCalendar(); renderSidebar();
+}
+function nextMonth() {
+  if (currentMonth === 11) { currentMonth = 0; currentYear++; } else currentMonth++;
+  selectedDay = null; clearDayLabel(); renderCalendar(); renderSidebar();
+}
+function goToday() {
+  const now = new Date();
+  currentYear = now.getFullYear(); currentMonth = now.getMonth();
+  selectedDay = null; clearDayLabel(); renderCalendar(); renderSidebar();
+}
+</script>
+</body>
+</html>
