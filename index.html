@@ -373,8 +373,45 @@ header {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Quick participant switcher, mobile only — the real participant cards sit
+   below the calendar on a phone (see .sidebar order below), so without this
+   bar, switching who typing is routed to means scrolling all the way down. */
+.mobile-participant-bar { display: none; }
+
 @media (max-width: 680px) {
   :root { --cell-h: 64px; }
+  .mobile-participant-bar {
+    display: flex;
+    gap: 0.4rem;
+    overflow-x: auto;
+    padding: 0.5rem 0.7rem;
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mobile-participant-chip {
+    flex-shrink: 0;
+    display: flex; align-items: center; gap: 0.35rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 20px;
+    border: 2px solid transparent;
+    background: var(--surface);
+    font-size: 0.8rem; font-weight: 700;
+    color: var(--text);
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mobile-participant-chip.active {
+    border-color: var(--pcolor, var(--blue-dark));
+    background: var(--white);
+  }
+  .mobile-participant-chip .chip-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+  }
   .sheet-bar { padding: 0.35rem 0.8rem; font-size: 0.7rem; flex-wrap: wrap; }
   .sheet-bar select { max-width: 140px; }
   .status-bar-right { flex-wrap: wrap; gap: 0.4rem; }
@@ -441,6 +478,8 @@ header {
   </h1>
   <span id="save-status" style="color:var(--muted);font-size:0.75rem;"></span>
 </header>
+
+<div id="mobile-participant-bar" class="mobile-participant-bar"></div>
 
 <div class="layout">
   <div class="sidebar">
@@ -1077,6 +1116,23 @@ function renderSidebar() {
       ta.addEventListener('input', () => updateCalendarCellPreview(p.id, ta.value));
     }
   });
+
+  renderMobileParticipantBar();
+}
+
+// A row of per-participant buttons shown only on a phone, above the
+// calendar — the real participant cards sit below it there (see .sidebar
+// order in the mobile media query), so without this, switching who typing
+// is routed to would mean scrolling all the way down and back up again.
+function renderMobileParticipantBar() {
+  const bar = document.getElementById('mobile-participant-bar');
+  if (!bar) return;
+  bar.innerHTML = participants.map(p => `
+    <button type="button" class="mobile-participant-chip${p.id === activeParticipantId ? ' active' : ''}"
+            data-pid="${escT(p.id)}" style="--pcolor:${p.color}" onclick="setActiveParticipant('${escT(p.id)}')">
+      <span class="chip-dot" style="background:${p.color}"></span>${escT(p.name || 'ללא שם')}
+    </button>
+  `).join('');
 }
 
 // Marks a participant as the one that typing-anywhere-on-the-page (see
@@ -1087,6 +1143,9 @@ function setActiveParticipant(pid) {
   activeParticipantId = pid;
   document.querySelectorAll('.participant-card').forEach(el => {
     el.classList.toggle('active-participant', el.dataset.pid === pid);
+  });
+  document.querySelectorAll('.mobile-participant-chip').forEach(el => {
+    el.classList.toggle('active', el.dataset.pid === pid);
   });
   const ta = document.getElementById('ai-' + pid);
   updateCalendarCellPreview(pid, ta ? ta.value : '');
