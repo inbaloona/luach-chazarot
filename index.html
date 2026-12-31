@@ -935,6 +935,11 @@ function computeOverlap(dayData) {
   loadSheetsRegistry();
   renderAll();
   document.addEventListener('keydown', handleGlobalTyping);
+  // A tap on a touch device can leave the hover tooltip stuck open (no real
+  // mouseleave follows it) — any click outside a calendar cell clears it.
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.cal-cell')) hideTooltip();
+  });
 })();
 
 function defaultParticipants() {
@@ -1085,6 +1090,13 @@ function setActiveParticipant(pid) {
   });
   const ta = document.getElementById('ai-' + pid);
   updateCalendarCellPreview(pid, ta ? ta.value : '');
+  // Once both a participant and a day are chosen (in whichever order),
+  // focus their textbox — this is what brings up the on-screen keyboard
+  // on a phone, and scrolls it into view past the calendar above it.
+  if (selectedDay && ta && !ta.disabled) {
+    ta.focus();
+    ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
 
 // Mirrors a participant's in-progress (not yet committed) text onto the
@@ -1359,7 +1371,7 @@ function makeDayCell(d, dateKey, isToday, isPast) {
     overlay.className = 'full-unavail-overlay';
     cell.appendChild(overlay);
     if (!isPast) {
-      cell.onclick = () => selectDay(d, dateKey);
+      cell.onclick = () => { hideTooltip(); commitActiveIfPending(); selectDay(d, dateKey); };
       cell.onmouseenter = e => showTooltip(e, dateKey, d);
       cell.onmouseleave = () => hideTooltip();
     }
@@ -1444,7 +1456,7 @@ function makeDayCell(d, dateKey, isToday, isPast) {
   });
 
   if (!isPast) {
-    cell.onclick = () => selectDay(d, dateKey);
+    cell.onclick = () => { hideTooltip(); commitActiveIfPending(); selectDay(d, dateKey); };
     cell.onmouseenter = e => showTooltip(e, dateKey, d);
     cell.onmouseleave = () => hideTooltip();
   }
@@ -1460,10 +1472,32 @@ function selectDay(d, dateKey) {
   if (activeParticipantId) {
     const ta = document.getElementById('ai-' + activeParticipantId);
     updateCalendarCellPreview(activeParticipantId, ta ? ta.value : '');
+    if (ta && !ta.disabled) {
+      ta.focus();
+      ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+}
+
+// A day-cell tap commits whatever's pending for the active participant on
+// the day being left — same as pressing Enter — before moving on. On a
+// phone there's no Enter key to reach for, so simply tapping the next day
+// needs to do that same commit, not just discard what was typed.
+function commitActiveIfPending() {
+  if (!selectedDay || !activeParticipantId) return;
+  const ta = document.getElementById('ai-' + activeParticipantId);
+  if (ta && ta.value && ta.value.trim()) {
+    parseAvail(activeParticipantId);
   }
 }
 
 function showTooltip(e, dateKey, d) {
+  // Skip it for the already-selected day: its details are in the sidebar
+  // anyway, and this is also the one case a redraw right under a touch tap
+  // (the calendar re-renders the moment a day is selected) can trigger a
+  // fresh hover on the new cell with no real mouse movement, leaving the
+  // tooltip stuck over the sidebar until something else is tapped.
+  if (selectedDay && selectedDay.year === currentYear && selectedDay.month === currentMonth && selectedDay.day === d) return;
   const tt = document.getElementById('tooltip');
   const dayData = availData[dateKey] || {};
   let html = `<div class="tooltip-date">${d} ${HE_MONTHS[currentMonth]}</div>`;
