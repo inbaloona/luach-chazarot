@@ -266,12 +266,57 @@ header {
 }
 .sheet-new-btn:hover { background: var(--border); }
 .sheet-delete-btn:hover { background: #EF4D6C; border-color: #EF4D6C; color: white; }
+.sheet-search-wrap { position: relative; max-width: 130px; }
 .sheet-search-input {
   border: 1px solid var(--border); border-radius: 5px; background: var(--white);
   padding: 0.25rem 0.5rem; font-size: 0.75rem; font-family: inherit; color: var(--text);
-  max-width: 130px;
+  width: 100%; box-sizing: border-box;
 }
 .sheet-search-input::placeholder { color: var(--muted); }
+
+/* Reusable dropdown list of sheets, driven by JS, shared by the top search
+   box and the landing page's search (a native <select>'s hidden options
+   aren't reliably hidden in every browser, so this replaces that approach). */
+.sheet-picker-list {
+  position: absolute; top: calc(100% + 4px); right: 0; left: 0;
+  background: var(--white); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(20,20,35,0.14);
+  max-height: 240px; overflow-y: auto; z-index: 50;
+  display: none; text-align: right;
+}
+.sheet-picker-list.open { display: block; }
+.sheet-picker-item {
+  padding: 0.5rem 0.75rem; cursor: pointer; font-size: 0.82rem; color: var(--text);
+}
+.sheet-picker-item:hover, .sheet-picker-item.active { background: var(--surface); }
+.sheet-picker-empty { padding: 0.5rem 0.75rem; font-size: 0.78rem; color: var(--muted); }
+
+/* ---- Landing page: brand-only entry screen, with sheet search ---- */
+.landing-view {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  padding: 2rem 1rem; background: var(--surface);
+}
+.landing-content {
+  width: 100%; max-width: 420px;
+  display: flex; flex-direction: column; align-items: center; gap: 0.9rem;
+  text-align: center;
+}
+.landing-logo { width: 260px; max-width: 70vw; height: auto; cursor: default; }
+.landing-slogan { font-size: 1.05rem; font-weight: 600; color: var(--blue-dark); }
+.landing-search-wrap { position: relative; width: 100%; margin-top: 0.6rem; }
+.landing-search-input {
+  width: 100%; box-sizing: border-box;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--white);
+  padding: 0.65rem 0.9rem; font-size: 0.9rem; font-family: inherit; color: var(--text);
+  text-align: center;
+}
+.landing-search-input::placeholder { color: var(--muted); }
+.landing-continue { font-size: 0.8rem; color: var(--muted); }
+.landing-continue button {
+  border: none; background: transparent; color: var(--blue-dark); font-weight: 700;
+  cursor: pointer; font-family: inherit; font-size: 0.8rem; text-decoration: underline; padding: 0;
+}
+.logo-img { cursor: pointer; }
 .spinner {
   display: inline-block; width: 9px; height: 9px;
   border: 2px solid var(--border); border-top-color: var(--pink);
@@ -314,9 +359,24 @@ header {
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body>
+<div id="landing-view" class="landing-view">
+  <div class="landing-content">
+    <img src="kavanu-wordmark.png" alt="KAVANU" class="landing-logo">
+    <div class="landing-slogan">לוח תיאום דיגיטלי</div>
+    <div class="landing-search-wrap">
+      <input type="text" id="landing-search" class="landing-search-input" placeholder="🔍 חיפוש גיליון לפי שם..." autocomplete="off">
+      <div class="sheet-picker-list" id="landing-picker-list"></div>
+    </div>
+    <div id="landing-continue" class="landing-continue" style="display:none;"></div>
+  </div>
+</div>
+<div id="app-view" style="display:none;">
 <div class="sheet-bar">
   <span class="sheet-bar-label">גיליון:</span>
-  <input type="text" id="sheet-search" class="sheet-search-input" placeholder="🔍 חיפוש גיליון..." oninput="filterSheets(this.value)">
+  <div class="sheet-search-wrap">
+    <input type="text" id="sheet-search" class="sheet-search-input" placeholder="🔍 חיפוש גיליון..." autocomplete="off">
+    <div class="sheet-picker-list" id="sheet-picker-list"></div>
+  </div>
   <select id="sheet-select" onchange="switchSheet(this.value)"></select>
   <button class="sheet-new-btn" onclick="renameSheet()" title="שינוי שם הגיליון">✏️ שם</button>
   <button class="sheet-new-btn" onclick="setSheetCode()" title="הגבלת צפייה/עריכה בקוד">🔒 קוד</button>
@@ -325,7 +385,7 @@ header {
 </div>
 <header>
   <h1 class="logo">
-    <img src="kavanu-logo.png" alt="KAVANU - לוח תיאום דיגיטלי" class="logo-img">
+    <img src="kavanu-logo.png" alt="KAVANU - לוח תיאום דיגיטלי" class="logo-img" onclick="showLanding()" title="לעמוד הראשי">
   </h1>
   <span id="save-status" style="color:var(--muted);font-size:0.75rem;"></span>
 </header>
@@ -365,9 +425,24 @@ header {
 </div>
 
 <div class="tooltip-box" id="tooltip"></div>
+</div>
 
 <script>
 const COLORS = ['#EF4D6C','#F4873A','#F6C13B','#2F6FB8','#2FA866','#EC4899','#7B68EE','#00BCD4'];
+
+// Soft tint-to-color gradient for a participant's hex color, echoing the
+// logo's bubble-letter gradients instead of a flat fill.
+function lightenColor(hex, percent) {
+  const num = parseInt(hex.replace('#', ''), 16);
+  const r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
+  const nr = Math.round(r + (255 - r) * percent / 100);
+  const ng = Math.round(g + (255 - g) * percent / 100);
+  const nb = Math.round(b + (255 - b) * percent / 100);
+  return `rgb(${nr},${ng},${nb})`;
+}
+function colorGradient(hex) {
+  return `linear-gradient(135deg, ${lightenColor(hex, 35)}, ${hex})`;
+}
 const HE_MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const HE_DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 
@@ -556,24 +631,18 @@ function loadSheetsRegistry() {
     if (!registryLoaded) {
       registryLoaded = true;
       if (!sheets.some(s => s.id === currentSheetId)) currentSheetId = sheets[0].id;
-      const sheet = sheets.find(s => s.id === currentSheetId);
-      if (sheet && !isUnlocked(sheet)) {
-        const entered = safePrompt('גיליון "' + sheet.name + '" מוגן בקוד. הזן קוד גישה:');
-        if (entered !== null && entered.trim() === sheet.code) {
-          rememberUnlocked(sheet.id);
-        } else {
-          const open = sheets.find(s => isUnlocked(s));
-          if (open) currentSheetId = open.id;
-          localStorage.setItem('mp_current_sheet', currentSheetId);
-        }
-      }
-      subscribeSheetData(currentSheetId);
-    } else if (!sheets.some(s => s.id === currentSheetId)) {
+      // Land on the brand-only landing page first; entering a sheet (via
+      // its search/dropdown, or the "continue" shortcut) is what actually
+      // unlocks and subscribes to one.
+      renderLandingContinue();
+    } else if (subscribedSheetId && !sheets.some(s => s.id === subscribedSheetId)) {
+      // The sheet currently open in the app got deleted elsewhere; fall back.
       currentSheetId = sheets[0].id;
       localStorage.setItem('mp_current_sheet', currentSheetId);
       subscribeSheetData(currentSheetId);
     }
     renderSheetBar();
+    renderLandingContinue();
   });
 }
 
@@ -605,21 +674,50 @@ function renderSheetBar() {
   sel.innerHTML = sheets.map(s =>
     `<option value="${escT(s.id)}"${s.id === currentSheetId ? ' selected' : ''}>${s.code ? '🔒 ' : ''}${escT(s.name)}</option>`
   ).join('');
-  const search = document.getElementById('sheet-search');
-  if (search && search.value) filterSheets(search.value);
+  if (topPicker) topPicker.refresh();
+  if (landingPicker) landingPicker.refresh();
 }
 
-function switchSheet(id) {
-  if (id === currentSheetId) return;
+function showApp() {
+  document.getElementById('landing-view').style.display = 'none';
+  document.getElementById('app-view').style.display = '';
+}
+
+function showLanding() {
+  document.getElementById('app-view').style.display = 'none';
+  document.getElementById('landing-view').style.display = '';
+  renderLandingContinue();
+  const input = document.getElementById('landing-search');
+  if (input) input.value = '';
+  const list = document.getElementById('landing-picker-list');
+  if (list) list.classList.remove('open');
+}
+
+// Shows a one-click shortcut to re-open the last sheet this browser had
+// open (when it's still unlocked), so searching isn't needed every time.
+function renderLandingContinue() {
+  const box = document.getElementById('landing-continue');
+  if (!box) return;
+  const lastId = localStorage.getItem('mp_current_sheet');
+  const sheet = lastId && sheets.find(s => s.id === lastId);
+  if (sheet && isUnlocked(sheet)) {
+    box.style.display = '';
+    box.innerHTML = 'המשך בגיליון האחרון: <button onclick="pickSheet(\'' + sheet.id.replace(/'/g, "\\'") + '\')">' + escT(sheet.name) + '</button>';
+  } else {
+    box.style.display = 'none';
+    box.innerHTML = '';
+  }
+}
+
+// Unlocks (if needed) and opens a sheet. Returns true on success; on
+// cancel/wrong-code the caller is responsible for resetting any UI state.
+function enterSheet(id) {
   const sheet = sheets.find(s => s.id === id);
-  if (sheet && !isUnlocked(sheet)) {
+  if (!sheet) return false;
+  if (!isUnlocked(sheet)) {
     const entered = safePrompt('גיליון "' + sheet.name + '" מוגן בקוד. הזן קוד גישה:');
-    if (entered === null) { renderSheetBar(); return; }
-    if (entered.trim() !== sheet.code) {
-      alert('קוד שגוי.');
-      renderSheetBar();
-      return;
-    }
+    if (entered === null) return false;
+    if (entered.trim() !== sheet.code) { alert('קוד שגוי.'); return false; }
     rememberUnlocked(id);
   }
   currentSheetId = id;
@@ -627,6 +725,20 @@ function switchSheet(id) {
   selectedDay = null;
   subscribeSheetData(id);
   renderSheetBar();
+  showApp();
+  return true;
+}
+
+// Used by the search dropdowns (landing + top bar): opens a sheet, or, if
+// it's already the one showing, just makes sure the app view is in front.
+function pickSheet(id) {
+  if (id === currentSheetId && subscribedSheetId === id) { showApp(); return; }
+  if (!enterSheet(id)) renderSheetBar();
+}
+
+function switchSheet(id) {
+  if (id === currentSheetId) return;
+  if (!enterSheet(id)) renderSheetBar();
 }
 
 function createNewSheet() {
@@ -645,6 +757,7 @@ function createNewSheet() {
   selectedDay = null;
   subscribeSheetData(id);
   renderSheetBar();
+  showApp();
 }
 
 function renameSheet() {
@@ -675,15 +788,38 @@ function deleteSheet() {
   renderSheetBar();
 }
 
-function filterSheets(query) {
-  const q = query.trim().toLowerCase();
-  const sel = document.getElementById('sheet-select');
-  Array.from(sel.options).forEach(opt => {
-    const sheet = sheets.find(s => s.id === opt.value);
-    const name = sheet ? sheet.name.toLowerCase() : '';
-    opt.hidden = !!q && !name.includes(q);
+// A dropdown list of matching sheets under a search input, built in JS
+// (a native <select>'s `hidden` options aren't reliably hidden across
+// browsers, e.g. Safari, which is why search over the old <select> didn't
+// visibly filter anything). Shared by the top bar's search and the
+// landing page's search.
+function wireSheetPicker(inputEl, listEl) {
+  function renderList(query) {
+    const q = (query || '').trim().toLowerCase();
+    const matches = sheets.filter(s => !q || s.name.toLowerCase().includes(q));
+    listEl.innerHTML = matches.length
+      ? matches.map(s =>
+          `<div class="sheet-picker-item${s.id === currentSheetId ? ' active' : ''}" data-id="${escT(s.id)}">${s.code ? '🔒 ' : ''}${escT(s.name)}</div>`
+        ).join('')
+      : '<div class="sheet-picker-empty">לא נמצאו גיליונות</div>';
+    listEl.classList.add('open');
+  }
+  listEl.addEventListener('mousedown', e => {
+    const item = e.target.closest('.sheet-picker-item[data-id]');
+    if (!item) return;
+    e.preventDefault();
+    inputEl.value = '';
+    listEl.classList.remove('open');
+    pickSheet(item.dataset.id);
   });
+  inputEl.addEventListener('input', () => renderList(inputEl.value));
+  inputEl.addEventListener('focus', () => renderList(inputEl.value));
+  inputEl.addEventListener('blur', () => setTimeout(() => listEl.classList.remove('open'), 150));
+  return { renderList, refresh: () => { if (listEl.classList.contains('open')) renderList(inputEl.value); } };
 }
+
+let topPicker = null;
+let landingPicker = null;
 
 function setSheetCode() {
   const sheet = sheets.find(s => s.id === currentSheetId);
@@ -739,6 +875,8 @@ function computeOverlap(dayData) {
   const now = new Date();
   currentYear = now.getFullYear();
   currentMonth = now.getMonth();
+  topPicker = wireSheetPicker(document.getElementById('sheet-search'), document.getElementById('sheet-picker-list'));
+  landingPicker = wireSheetPicker(document.getElementById('landing-search'), document.getElementById('landing-picker-list'));
   loadSheetsRegistry();
   renderAll();
 })();
@@ -1065,7 +1203,7 @@ function makeDayCell(d, dateKey, isToday, isPast) {
         block.className = 'avail-block';
         block.style.top = topPct;
         block.style.height = heightPct;
-        block.style.background = p.color;
+        block.style.background = colorGradient(p.color);
         block.style.opacity = '0.85';
 
         // Time label at the start boundary (if not at top)
