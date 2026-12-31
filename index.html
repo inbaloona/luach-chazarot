@@ -7,10 +7,11 @@
 <title>KAVANU | לוח תיאום אינטראקטיבי</title>
 <style>
 :root {
-  --pink: #E8617A;
-  --orange: #F4913A;
-  --yellow: #F5C842;
-  --blue-dark: #2C3E6B;
+  --pink: #EF4D6C;
+  --orange: #F4873A;
+  --yellow: #F6C13B;
+  --green: #2FA866;
+  --blue-dark: #2F6FB8;
   --surface: #F4F6FB;
   --white: #ffffff;
   --border: rgba(0,0,0,0.09);
@@ -29,7 +30,8 @@
     --border: rgba(255,255,255,0.08);
     --text: #e8eaf6;
     --muted: #9ca3af;
-    --blue-dark: #5b7bd5;
+    --blue-dark: #5b9bd5;
+    --green: #3dbd7d;
   }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -48,10 +50,8 @@ header {
   align-items: center;
   justify-content: space-between;
 }
-.logo { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; }
-.logo-brand { font-size: 1.4rem; font-weight: 800; color: var(--yellow); letter-spacing: 0.02em; }
-.logo-sep { color: var(--border); font-weight: 400; }
-.logo-sub { font-size: 0.95rem; font-weight: 600; color: var(--blue-dark); white-space: nowrap; }
+.logo { display: flex; align-items: center; min-width: 0; }
+.logo-img { height: 42px; width: auto; max-width: 100%; object-fit: contain; }
 .layout {
   display: grid;
   grid-template-columns: 270px 1fr;
@@ -90,7 +90,7 @@ header {
   border-radius: 4px; transition: background 0.15s, color 0.15s; line-height: 1;
   font-family: inherit;
 }
-.participant-remove-btn:hover { background: rgba(232,97,122,0.12); color: #E8617A; }
+.participant-remove-btn:hover { background: rgba(239,77,108,0.12); color: #EF4D6C; }
 .participant-avail { font-size: 0.75rem; color: var(--muted); line-height: 1.4; min-height: 1.2rem; }
 .avail-input {
   width: 100%; border: 1px solid var(--border); border-radius: 5px;
@@ -265,7 +265,7 @@ header {
   color: var(--blue-dark); font-weight: 600; flex-shrink: 0;
 }
 .sheet-new-btn:hover { background: var(--border); }
-.sheet-delete-btn:hover { background: #E8617A; border-color: #E8617A; color: white; }
+.sheet-delete-btn:hover { background: #EF4D6C; border-color: #EF4D6C; color: white; }
 .sheet-search-input {
   border: 1px solid var(--border); border-radius: 5px; background: var(--white);
   padding: 0.25rem 0.5rem; font-size: 0.75rem; font-family: inherit; color: var(--text);
@@ -288,8 +288,7 @@ header {
   .reset-sheet-btn { font-size: 0.64rem; }
   header { padding: 0.45rem 0.8rem; flex-direction: column; justify-content: center; gap: 0.3rem; }
   .logo { justify-content: center; width: 100%; }
-  .logo-brand { font-size: 1.15rem; }
-  .logo-sub { font-size: 0.8rem; }
+  .logo-img { height: 32px; }
   .layout {
     grid-template-columns: 1fr;
     padding: 0.6rem 0.6rem;
@@ -326,9 +325,7 @@ header {
 </div>
 <header>
   <h1 class="logo">
-    <span class="logo-brand" dir="ltr">KAVANU</span>
-    <span class="logo-sep">|</span>
-    <span class="logo-sub">לוח תיאום אינטראקטיבי</span>
+    <img src="kavanu-logo.png" alt="KAVANU - לוח תיאום דיגיטלי" class="logo-img">
   </h1>
   <span id="save-status" style="color:var(--muted);font-size:0.75rem;"></span>
 </header>
@@ -370,7 +367,7 @@ header {
 <div class="tooltip-box" id="tooltip"></div>
 
 <script>
-const COLORS = ['#E8617A','#F4913A','#F5C842','#4A90D9','#7B68EE','#2ECC71','#E91E8C','#00BCD4'];
+const COLORS = ['#EF4D6C','#F4873A','#F6C13B','#2F6FB8','#2FA866','#EC4899','#7B68EE','#00BCD4'];
 const HE_MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 const HE_DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 
@@ -820,16 +817,16 @@ function renderSidebar() {
       if (!slots) {
         statusHtml = `<div class="participant-avail" style="color:var(--muted);font-size:0.72rem">לא צוין עדיין</div>`;
       } else if (slots.unavailable) {
-        statusHtml = `<div class="participant-avail" style="color:#E8617A">❌ לא יכול/ה</div>`;
+        statusHtml = `<div class="participant-avail" style="color:#EF4D6C">❌ לא יכול/ה</div>`;
       } else {
         const times = slots.times || [];
-        statusHtml = `<div class="participant-avail" style="color:#2a9d5c">✓ ${times.length ? times.join(', ') : 'זמין/ה כל היום'}</div>`;
+        statusHtml = `<div class="participant-avail" style="color:#2FA866">✓ ${times.length ? times.join(', ') : 'זמין/ה כל היום'}</div>`;
       }
     }
 
     const card = document.createElement('div');
     card.className = 'participant-card';
-    card.style.borderColor = slots ? (slots.unavailable ? '#E8617A' : p.color) : 'transparent';
+    card.style.borderColor = slots ? (slots.unavailable ? '#EF4D6C' : p.color) : 'transparent';
 
     const dayLabel = dayKey ? `ליום ${selectedDay.day} ${HE_MONTHS[selectedDay.month]}` : '';
     const dateLabel = dayKey ? formatDateDM(selectedDay.day, selectedDay.month) : '';
