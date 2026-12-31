@@ -217,6 +217,30 @@ header {
   pointer-events: none; z-index: 2;
 }
 
+/* Live preview of what's being typed for the selected day, shown while
+   composing (typing-anywhere or directly in the textbox) and cleared once
+   Enter commits it — at that point only the colored availability column
+   (.avail-block, drawn separately) remains. */
+.cal-cell-typing-preview {
+  position: absolute;
+  top: 16px; left: 2px; right: 2px; bottom: 2px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 2px 3px;
+  border-radius: 4px;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+  line-height: 1.15;
+  word-break: break-word;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+}
+
 /* each participant gets a vertical column inside the cell */
 .p-col {
   position: absolute;
@@ -379,6 +403,7 @@ header {
   .overlap-toggle { font-size: 0.68rem; }
   .participant-card { padding: 0.6rem 0.65rem; }
   .participant-name-input { font-size: 0.85rem; }
+  .cal-cell-typing-preview { font-size: 0.5rem; top: 12px; }
 }
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -1032,7 +1057,20 @@ function renderSidebar() {
 
     // Restore text into textarea (after innerHTML, so element exists)
     const ta = document.getElementById('ai-' + p.id);
-    if (ta && currentText) ta.value = currentText;
+    if (ta) {
+      if (currentText) ta.value = currentText;
+      // Enter commits and moves to the next day (see submitAndAdvance)
+      // instead of adding a line break — availability entries are short.
+      ta.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitAndAdvance(p.id);
+        }
+      });
+      // Mirrors what's typed directly into the box onto the calendar cell
+      // too (same preview handleGlobalTyping drives for the no-focus flow).
+      ta.addEventListener('input', () => updateCalendarCellPreview(p.id, ta.value));
+    }
   });
 }
 
@@ -1045,6 +1083,28 @@ function setActiveParticipant(pid) {
   document.querySelectorAll('.participant-card').forEach(el => {
     el.classList.toggle('active-participant', el.dataset.pid === pid);
   });
+  const ta = document.getElementById('ai-' + pid);
+  updateCalendarCellPreview(pid, ta ? ta.value : '');
+}
+
+// Mirrors a participant's in-progress (not yet committed) text onto the
+// selected day's calendar cell, so it's visible there too while typing —
+// whether typed directly in the textarea or via handleGlobalTyping below.
+// Cleared (hidden) once Enter commits it and only the colored availability
+// column remains.
+function updateCalendarCellPreview(pid, text) {
+  if (pid !== activeParticipantId) return;
+  const preview = document.getElementById('cal-typing-preview');
+  if (!preview) return;
+  if (text && text.trim()) {
+    const p = participants.find(x => x.id === pid);
+    preview.textContent = text;
+    preview.style.background = p ? p.color : 'var(--blue-dark)';
+    preview.style.display = 'flex';
+  } else {
+    preview.textContent = '';
+    preview.style.display = 'none';
+  }
 }
 
 // Lets you type a participant's availability directly over the calendar:
@@ -1054,6 +1114,20 @@ function setActiveParticipant(pid) {
 function handleGlobalTyping(e) {
   const tag = document.activeElement && document.activeElement.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+  // Ctrl/Cmd+A here (nothing focused) would otherwise select the whole
+  // page's text — route it into the active participant's own textbox
+  // instead, same as clicking in and selecting all there.
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'a') {
+    if (!selectedDay || !activeParticipantId) return;
+    const ta = document.getElementById('ai-' + activeParticipantId);
+    if (!ta || ta.disabled) return;
+    e.preventDefault();
+    ta.focus();
+    ta.select();
+    return;
+  }
+
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!selectedDay || !activeParticipantId) return;
   const ta = document.getElementById('ai-' + activeParticipantId);
@@ -1061,18 +1135,54 @@ function handleGlobalTyping(e) {
 
   if (e.key === 'Enter') {
     e.preventDefault();
-    parseAvail(activeParticipantId);
+    submitAndAdvance(activeParticipantId);
     return;
   }
   if (e.key === 'Backspace') {
     e.preventDefault();
     ta.value = ta.value.slice(0, -1);
+    updateCalendarCellPreview(activeParticipantId, ta.value);
     return;
   }
   if (e.key.length === 1) {
     e.preventDefault();
     ta.value += e.key;
+    updateCalendarCellPreview(activeParticipantId, ta.value);
   }
+}
+
+// Commits the active textarea's text (exactly like the "הזן בתאריך" button)
+// then moves the selection to the next calendar day, so a participant can be
+// picked once and typed into across a whole run of days without re-selecting
+// them each time. Keeps keyboard focus where it was (in the textbox, or
+// nowhere, for the typing-anywhere flow) so the next day can be typed right away.
+function submitAndAdvance(pid) {
+  const ta = document.getElementById('ai-' + pid);
+  const wasFocused = !!(ta && document.activeElement === ta);
+  parseAvail(pid);
+  advanceToNextDay();
+  if (wasFocused) {
+    const nta = document.getElementById('ai-' + pid);
+    if (nta) nta.focus();
+  }
+}
+
+// Advances selectedDay by one calendar day (rolling into the next month if
+// needed) and re-renders via selectDay, so everything (sidebar, calendar,
+// the typing preview) stays consistent with a normal day click.
+function advanceToNextDay() {
+  if (!selectedDay) return;
+  let { year, month, day } = selectedDay;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  day += 1;
+  if (day > daysInMonth) {
+    day = 1;
+    month += 1;
+    if (month > 11) { month = 0; year += 1; }
+  }
+  currentYear = year; currentMonth = month;
+  const dateKey = year + '-' + String(month+1).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+  selectDay(day, dateKey);
 }
 
 function escT(s) {
@@ -1217,6 +1327,10 @@ function makeDayCell(d, dateKey, isToday, isPast) {
   const sel = selectedDay;
   if (sel && sel.year === currentYear && sel.month === currentMonth && sel.day === d) {
     cell.classList.add('selected');
+    const preview = document.createElement('div');
+    preview.className = 'cal-cell-typing-preview';
+    preview.id = 'cal-typing-preview';
+    cell.appendChild(preview);
   }
 
   const dn = document.createElement('div');
@@ -1343,6 +1457,10 @@ function selectDay(d, dateKey) {
   document.getElementById('hint-text').textContent = d + ' ' + HE_MONTHS[currentMonth];
   const lbl = document.getElementById('selected-day-label');
   if (lbl) lbl.textContent = '📌 ' + d + ' ' + HE_MONTHS[currentMonth] + ' — הזן זמינות:';
+  if (activeParticipantId) {
+    const ta = document.getElementById('ai-' + activeParticipantId);
+    updateCalendarCellPreview(activeParticipantId, ta ? ta.value : '');
+  }
 }
 
 function showTooltip(e, dateKey, d) {
