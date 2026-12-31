@@ -82,6 +82,13 @@ header {
   width: 100%; outline: none; font-family: inherit;
 }
 .participant-name-input::placeholder { color: var(--muted); font-weight: 400; }
+.participant-remove-btn {
+  border: none; background: transparent; color: var(--muted);
+  font-size: 0.85rem; cursor: pointer; flex-shrink: 0; padding: 0.1rem 0.35rem;
+  border-radius: 4px; transition: background 0.15s, color 0.15s; line-height: 1;
+  font-family: inherit;
+}
+.participant-remove-btn:hover { background: rgba(232,97,122,0.12); color: #E8617A; }
 .participant-avail { font-size: 0.75rem; color: var(--muted); line-height: 1.4; min-height: 1.2rem; }
 .avail-input {
   width: 100%; border: 1px solid var(--border); border-radius: 5px;
@@ -301,6 +308,8 @@ header {
 <div class="sheet-bar">
   <span class="sheet-bar-label">גיליון:</span>
   <select id="sheet-select" onchange="switchSheet(this.value)"></select>
+  <button class="sheet-new-btn" onclick="renameSheet()" title="שינוי שם הגיליון">✏️ שם</button>
+  <button class="sheet-new-btn" onclick="setSheetCode()" title="הגבלת צפייה/עריכה בקוד">🔒 קוד</button>
   <button class="sheet-new-btn" onclick="createNewSheet()">+ גיליון חדש</button>
 </div>
 <header>
@@ -315,8 +324,7 @@ header {
     <div id="participants-list"></div>
     <div class="participant-stepper">
       <button class="stepper-btn" onclick="addParticipant()" title="הוסף משתתף">+</button>
-      <span class="stepper-label">הסר / הוסף משתתף</span>
-      <button class="stepper-btn" id="stepper-minus" onclick="removeParticipant()" title="הסר משתתף">−</button>
+      <span class="stepper-label">הוסף משתתף</span>
     </div>
   </div>
   <div class="calendar-col">
@@ -464,6 +472,7 @@ let lastSidebarDayKey; // tracks which day's textareas are currently live, to av
 let showOverlapOnly = false;
 let sheets = [];
 let currentSheetId = 'default';
+let registryLoaded = false;
 
 // ---- Firebase: shared, real-time data (everyone who opens the link sees
 // and edits the same sheets/participants/availability, live). ----
@@ -504,14 +513,48 @@ function withFocusPreserved(fn) {
   }
 }
 
+// ---- Per-sheet access code (a lightweight UI gate, not real data security:
+// the Firebase rules are open, so this only stops casual browsing/editing
+// of a sheet by someone without its code). Unlocked sheet ids are
+// remembered per-browser in localStorage so the code isn't asked again
+// on the same device. ----
+function getUnlockedSheets() {
+  try { return JSON.parse(localStorage.getItem('mp_unlocked') || '[]'); } catch (e) { return []; }
+}
+function rememberUnlocked(id) {
+  const list = getUnlockedSheets();
+  if (!list.includes(id)) { list.push(id); localStorage.setItem('mp_unlocked', JSON.stringify(list)); }
+}
+function isUnlocked(sheet) {
+  return !sheet.code || getUnlockedSheets().includes(sheet.id);
+}
+
 function loadSheetsRegistry() {
   currentSheetId = localStorage.getItem('mp_current_sheet') || 'default';
   db.ref('sheetsRegistry').on('value', snap => {
     const reg = snap.val();
     sheets = (reg && Array.isArray(reg) && reg.length) ? reg : [{ id: 'default', name: 'לוח ראשי' }];
-    if (!sheets.some(s => s.id === currentSheetId)) currentSheetId = sheets[0].id;
+    if (!registryLoaded) {
+      registryLoaded = true;
+      if (!sheets.some(s => s.id === currentSheetId)) currentSheetId = sheets[0].id;
+      const sheet = sheets.find(s => s.id === currentSheetId);
+      if (sheet && !isUnlocked(sheet)) {
+        const entered = prompt('גיליון "' + sheet.name + '" מוגן בקוד. הזן קוד גישה:');
+        if (entered !== null && entered.trim() === sheet.code) {
+          rememberUnlocked(sheet.id);
+        } else {
+          const open = sheets.find(s => isUnlocked(s));
+          if (open) currentSheetId = open.id;
+          localStorage.setItem('mp_current_sheet', currentSheetId);
+        }
+      }
+      subscribeSheetData(currentSheetId);
+    } else if (!sheets.some(s => s.id === currentSheetId)) {
+      currentSheetId = sheets[0].id;
+      localStorage.setItem('mp_current_sheet', currentSheetId);
+      subscribeSheetData(currentSheetId);
+    }
     renderSheetBar();
-    subscribeSheetData(currentSheetId);
   });
 }
 
@@ -541,12 +584,23 @@ function subscribeSheetData(id) {
 function renderSheetBar() {
   const sel = document.getElementById('sheet-select');
   sel.innerHTML = sheets.map(s =>
-    `<option value="${escT(s.id)}"${s.id === currentSheetId ? ' selected' : ''}>${escT(s.name)}</option>`
+    `<option value="${escT(s.id)}"${s.id === currentSheetId ? ' selected' : ''}>${s.code ? '🔒 ' : ''}${escT(s.name)}</option>`
   ).join('');
 }
 
 function switchSheet(id) {
   if (id === currentSheetId) return;
+  const sheet = sheets.find(s => s.id === id);
+  if (sheet && !isUnlocked(sheet)) {
+    const entered = prompt('גיליון "' + sheet.name + '" מוגן בקוד. הזן קוד גישה:');
+    if (entered === null) { renderSheetBar(); return; }
+    if (entered.trim() !== sheet.code) {
+      alert('קוד שגוי.');
+      renderSheetBar();
+      return;
+    }
+    rememberUnlocked(id);
+  }
   currentSheetId = id;
   localStorage.setItem('mp_current_sheet', currentSheetId);
   selectedDay = null;
@@ -557,15 +611,43 @@ function switchSheet(id) {
 function createNewSheet() {
   const name = prompt('שם הגיליון החדש:');
   if (!name || !name.trim()) { renderSheetBar(); return; }
+  const code = prompt('קוד גישה לגיליון (אופציונלי - השאירו ריק לגיליון פתוח לכולם):');
   const id = 'sheet_' + Date.now();
-  sheets.push({ id, name: name.trim() });
+  const sheet = { id, name: name.trim() };
+  if (code && code.trim()) sheet.code = code.trim();
+  sheets.push(sheet);
   currentSheetId = id;
   localStorage.setItem('mp_current_sheet', currentSheetId);
+  if (sheet.code) rememberUnlocked(id);
   persistSheetsRegistry();
   db.ref(sheetPath(id)).set({ participants: defaultParticipants(), avail: {}, inputTexts: {} });
   selectedDay = null;
   subscribeSheetData(id);
   renderSheetBar();
+}
+
+function renameSheet() {
+  const sheet = sheets.find(s => s.id === currentSheetId);
+  if (!sheet) return;
+  const name = prompt('שם חדש לגיליון:', sheet.name);
+  if (name === null) return;
+  if (!name.trim()) { alert('יש להזין שם.'); return; }
+  sheet.name = name.trim();
+  persistSheetsRegistry();
+  renderSheetBar();
+}
+
+function setSheetCode() {
+  const sheet = sheets.find(s => s.id === currentSheetId);
+  if (!sheet) return;
+  const code = prompt('קוד גישה לגיליון "' + sheet.name + '" (השאירו ריק כדי לבטל הגבלה):', sheet.code || '');
+  if (code === null) return;
+  const trimmed = code.trim();
+  sheet.code = trimmed ? trimmed : null;
+  persistSheetsRegistry();
+  if (sheet.code) rememberUnlocked(sheet.id);
+  renderSheetBar();
+  alert(sheet.code ? 'הוגדר קוד גישה לגיליון.' : 'הוסרה הגבלת הקוד מהגיליון.');
 }
 
 function resetSheet() {
@@ -709,6 +791,7 @@ function renderSidebar() {
         <span class="participant-badge" style="background:${p.color}">${escT(p.name ? p.name[0] : '?')}</span>
         <input class="participant-name-input" id="name-${escT(p.id)}" value="${escT(p.name)}" placeholder="שם משתתף"
                oninput="updateName('${escT(p.id)}', this.value)" onblur="saveParticipants()">
+        <button class="participant-remove-btn" onclick="removeParticipantById('${escT(p.id)}')" title="הסר משתתף">✕</button>
       </div>
       ${statusHtml}
       <textarea class="avail-input" id="ai-${escT(p.id)}" placeholder="${escT(placeholder)}" rows="2" ${!dayKey ? 'disabled' : ''}></textarea>
@@ -723,9 +806,6 @@ function renderSidebar() {
     const ta = document.getElementById('ai-' + p.id);
     if (ta && currentText) ta.value = currentText;
   });
-
-  const minusBtn = document.getElementById('stepper-minus');
-  if (minusBtn) minusBtn.disabled = participants.length === 0;
 }
 
 function escT(s) {
@@ -753,9 +833,12 @@ function addParticipant() {
   saveParticipants(); renderSidebar(); renderCalendar();
 }
 
-function removeParticipant() {
-  if (participants.length === 0) return;
-  const removed = participants.pop();
+function removeParticipantById(pid) {
+  const idx = participants.findIndex(p => p.id === pid);
+  if (idx === -1) return;
+  const removed = participants[idx];
+  if (!confirm('להסיר את ' + (removed.name || 'המשתתף') + '?')) return;
+  participants.splice(idx, 1);
   Object.keys(availData).forEach(dateKey => {
     if (availData[dateKey]) delete availData[dateKey][removed.id];
   });
