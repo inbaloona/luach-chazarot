@@ -74,13 +74,17 @@ header {
   border: 2px solid transparent;
   padding: 0.7rem 0.8rem;
   transition: box-shadow 0.15s ease, opacity 0.15s ease;
+  cursor: pointer;
 }
-/* While typing a participant's availability, ring their card in their own
-   color and dim the others, so it's clear who the entry is for. */
-.participant-card:focus-within {
+/* While typing a participant's availability (into their own textarea, or
+   anywhere on the page once they're the active participant — see
+   handleGlobalTyping), ring their card in their own color and dim the
+   others, so it's clear who the entry is for. */
+.participant-card:focus-within, .participant-card.active-participant {
   box-shadow: 0 0 0 2px var(--pcolor, var(--blue-dark));
 }
-#participants-list:has(.participant-card:focus-within) .participant-card:not(:focus-within) {
+#participants-list:has(.participant-card:focus-within, .participant-card.active-participant)
+  .participant-card:not(:focus-within):not(.active-participant) {
   opacity: 0.45;
 }
 .participant-top { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.4rem; }
@@ -565,6 +569,7 @@ let participants = [];
 let availData = {};
 let inputTexts = {};  // { "pid|dateKey": "raw text" }
 let selectedDay = null;
+let activeParticipantId = null; // who typing-anywhere-on-the-page currently goes to
 let lastSidebarDayKey; // tracks which day's textareas are currently live, to avoid leaking unsaved text across a day switch
 let showOverlapOnly = false;
 let sheets = [];
@@ -904,6 +909,7 @@ function computeOverlap(dayData) {
   landingPicker = wireSheetPicker(document.getElementById('landing-search'), document.getElementById('landing-picker-list'));
   loadSheetsRegistry();
   renderAll();
+  document.addEventListener('keydown', handleGlobalTyping);
 })();
 
 function defaultParticipants() {
@@ -988,7 +994,8 @@ function renderSidebar() {
     }
 
     const card = document.createElement('div');
-    card.className = 'participant-card';
+    card.className = 'participant-card' + (p.id === activeParticipantId ? ' active-participant' : '');
+    card.dataset.pid = p.id;
     card.style.borderColor = slots ? (slots.unavailable ? '#EF4D6C' : p.color) : 'transparent';
     card.style.setProperty('--pcolor', p.color);
 
@@ -1006,18 +1013,66 @@ function renderSidebar() {
         <button class="participant-remove-btn" onclick="removeParticipantById('${escT(p.id)}')" title="הסר משתתף">✕</button>
       </div>
       ${statusHtml}
-      <textarea class="avail-input" id="ai-${escT(p.id)}" placeholder="${escT(placeholder)}" rows="2" ${!dayKey ? 'disabled' : ''}></textarea>
+      <textarea class="avail-input" id="ai-${escT(p.id)}" placeholder="${escT(placeholder)}" rows="2" ${!dayKey ? 'disabled' : ''}
+                onfocus="setActiveParticipant('${escT(p.id)}')"></textarea>
       <div class="btn-row">
         <button class="parse-btn" id="btn-${escT(p.id)}" onclick="parseAvail('${escT(p.id)}')" ${!dayKey ? 'disabled' : ''}>${smileyIconSVG(p.color)}הזן בתאריך ${escT(dateLabel)}</button>
         <button class="reset-btn${slots ? ' reset-btn-ready' : ''}" onclick="resetAvail('${escT(p.id)}')" ${(!dayKey || !slots) ? 'disabled' : ''} title="איפוס">איפוס</button>
       </div>
     `;
+    // Selecting a participant (for the typing-anywhere-on-the-page flow
+    // below) needs its own click area that skips the real controls — the
+    // name field especially, since clicking directly into it would focus it
+    // for renaming instead, which must keep working on its own.
+    card.addEventListener('click', e => {
+      if (e.target.closest('input, textarea, button')) return;
+      setActiveParticipant(p.id);
+    });
     list.appendChild(card);
 
     // Restore text into textarea (after innerHTML, so element exists)
     const ta = document.getElementById('ai-' + p.id);
     if (ta && currentText) ta.value = currentText;
   });
+}
+
+// Marks a participant as the one that typing-anywhere-on-the-page (see
+// handleGlobalTyping below) is currently aimed at, so you can select them,
+// then click a day on the calendar, and start typing their availability
+// immediately without having to click back into their own text box.
+function setActiveParticipant(pid) {
+  activeParticipantId = pid;
+  document.querySelectorAll('.participant-card').forEach(el => {
+    el.classList.toggle('active-participant', el.dataset.pid === pid);
+  });
+}
+
+// Lets you type a participant's availability directly over the calendar:
+// once a day is selected and a participant is active (but no real input is
+// focused), printable keys are routed into that participant's own textarea,
+// Enter submits it exactly like the "הזן בתאריך" button would.
+function handleGlobalTyping(e) {
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!selectedDay || !activeParticipantId) return;
+  const ta = document.getElementById('ai-' + activeParticipantId);
+  if (!ta || ta.disabled) return;
+
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    parseAvail(activeParticipantId);
+    return;
+  }
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    ta.value = ta.value.slice(0, -1);
+    return;
+  }
+  if (e.key.length === 1) {
+    e.preventDefault();
+    ta.value += e.key;
+  }
 }
 
 function escT(s) {
@@ -1051,6 +1106,7 @@ function removeParticipantById(pid) {
   const removed = participants[idx];
   if (!confirm('להסיר את ' + (removed.name || 'המשתתף') + '?')) return;
   participants.splice(idx, 1);
+  if (activeParticipantId === removed.id) activeParticipantId = null;
   Object.keys(availData).forEach(dateKey => {
     if (availData[dateKey]) delete availData[dateKey][removed.id];
   });
