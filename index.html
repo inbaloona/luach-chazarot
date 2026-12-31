@@ -544,6 +544,12 @@ function rememberUnlocked(id) {
 function isUnlocked(sheet) {
   return !sheet.code || getUnlockedSheets().includes(sheet.id);
 }
+// Some browser contexts (e.g. in-app webviews) block window.prompt and throw
+// instead of just returning null. Treat that the same as the user cancelling,
+// so a code-protected sheet never crashes the whole page.
+function safePrompt(message) {
+  try { return prompt(message); } catch (e) { return null; }
+}
 
 function loadSheetsRegistry() {
   currentSheetId = localStorage.getItem('mp_current_sheet') || 'default';
@@ -555,7 +561,7 @@ function loadSheetsRegistry() {
       if (!sheets.some(s => s.id === currentSheetId)) currentSheetId = sheets[0].id;
       const sheet = sheets.find(s => s.id === currentSheetId);
       if (sheet && !isUnlocked(sheet)) {
-        const entered = prompt('גיליון "' + sheet.name + '" מוגן בקוד. הזן קוד גישה:');
+        const entered = safePrompt('גיליון "' + sheet.name + '" מוגן בקוד. הזן קוד גישה:');
         if (entered !== null && entered.trim() === sheet.code) {
           rememberUnlocked(sheet.id);
         } else {
@@ -610,7 +616,7 @@ function switchSheet(id) {
   if (id === currentSheetId) return;
   const sheet = sheets.find(s => s.id === id);
   if (sheet && !isUnlocked(sheet)) {
-    const entered = prompt('גיליון "' + sheet.name + '" מוגן בקוד. הזן קוד גישה:');
+    const entered = safePrompt('גיליון "' + sheet.name + '" מוגן בקוד. הזן קוד גישה:');
     if (entered === null) { renderSheetBar(); return; }
     if (entered.trim() !== sheet.code) {
       alert('קוד שגוי.');
